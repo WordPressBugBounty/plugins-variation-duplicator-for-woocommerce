@@ -12,7 +12,6 @@
 	namespace StorePress\AdminUtils\Factory;
 
 	use StorePress\AdminUtils\Abstracts\AbstractSettings;
-	use StorePress\AdminUtils\Services\Internal\Settings\API;
 	use StorePress\AdminUtils\Services\Internal\Settings\Fields;
 	use StorePress\AdminUtils\Traits\SingletonTrait;
 
@@ -27,6 +26,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Factory\SettingsFactory' ) ) {
 	 * @name SettingsFactory
 	 *
 	 * @since 1.0.0
+	 * @phpstan-consistent-constructor
 	 */
 	class SettingsFactory {
 
@@ -35,8 +35,8 @@ if ( ! class_exists( '\StorePress\AdminUtils\Factory\SettingsFactory' ) ) {
 		/**
 		 * Create a settings fields collection instance.
 		 *
-		 * @param AbstractSettings                 $settings Settings owner instance.
-		 * @param array<int, array<string, mixed>> $fields   Field configuration arrays.
+		 * @param AbstractSettings                          $settings Settings owner instance.
+		 * @param array<array-key, array<array-key, mixed>> $fields   Field configuration arrays.
 		 *
 		 * @return Fields
 		 *
@@ -44,19 +44,6 @@ if ( ! class_exists( '\StorePress\AdminUtils\Factory\SettingsFactory' ) ) {
 		 */
 		public function create_fields( AbstractSettings $settings, array $fields ): Fields {
 			return new Fields( $settings, $fields );
-		}
-
-		/**
-		 * Create a settings REST API instance.
-		 *
-		 * @param AbstractSettings $settings Settings owner instance.
-		 *
-		 * @return API
-		 *
-		 * @since 1.0.0
-		 */
-		public function create_rest_api( AbstractSettings $settings ): API {
-			return new API( $settings );
 		}
 	}
 }

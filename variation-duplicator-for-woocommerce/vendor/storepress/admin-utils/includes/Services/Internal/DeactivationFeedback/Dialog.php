@@ -15,9 +15,7 @@
 
 	use StorePress\AdminUtils\Abstracts\AbstractDeactivationFeedback;
 	use StorePress\AdminUtils\Abstracts\AbstractDialog;
-	use StorePress\AdminUtils\Interfaces\DeactivationFeedbackInterface;
 	use StorePress\AdminUtils\Traits\SingletonTrait;
-
 
 if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\DeactivationFeedback\Dialog' ) ) {
 
@@ -28,9 +26,8 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\DeactivationFeedb
 	 *
 	 * @name Dialog
 	 *
-	 * @phpstan-use SingletonTrait<Dialog>
-	 *
 	 * @since 1.0.0
+	 * @phpstan-consistent-constructor
 	 */
 	class Dialog extends AbstractDialog {
 
@@ -117,7 +114,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\DeactivationFeedb
 			$html[] = '<ul class="storepress-admin-plugin-deactivation-reasons">';
 			foreach ( $reasons as $reason_id => $reason ) {
 				$html[] = '<li>';
-				$html[] = sprintf( '<label><input class="storepress-admin-plugin-deactivation-action" name="action" value="%s" type="radio" /> <span>%s</span></label>', $reason_id, $reason['title'] );
+				$html[] = sprintf( '<label><input class="storepress-admin-plugin-deactivation-action" name="action" value="%s" type="radio" /> <span>%s</span></label>', sanitize_key( $reason_id ), wp_kses_post( $reason['title'] ) );
 
 				$condition = array(
 					'inert'                             => true,
@@ -147,7 +144,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\DeactivationFeedb
 				}
 
 				if ( isset( $reason['message'] ) ) {
-					$html[] = sprintf( '<li class="message">%s</li>', $reason['message'] );
+					$html[] = sprintf( '<li class="message">%s</li>', wp_kses_post( $reason['message'] ) );
 				}
 
 				if ( isset( $reason['input'] ) || isset( $reason['message'] ) ) {
@@ -164,7 +161,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\DeactivationFeedb
 		/**
 		 * Action buttons.
 		 *
-		 * @return array<int, mixed>
+		 * @return array<array-key, mixed>
 		 *
 		 * @throws \WP_Exception If get_buttons method not overriden in sub-class.
 		 * @since 1.0.0

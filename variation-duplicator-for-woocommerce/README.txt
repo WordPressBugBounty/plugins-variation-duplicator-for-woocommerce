@@ -2,11 +2,11 @@
 Contributors: EmranAhmed, tanvirul, getwooplugins
 Tags: woocommerce variations duplicate, variation image duplicate, product variation image duplicate, product variation image copy, variation images clone
 Requires PHP: 7.4
-Stable tag: 3.0.0
+Stable tag: 4.0.0
 Requires at least: 5.6
-Tested up to: 6.9
-WC requires at least: 5.6
-WC tested up to: 10.7
+Tested up to: 7.2
+WC requires at least: 11.0
+WC tested up to: 11.3
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -77,6 +77,21 @@ If you are unable to use any of the methods due to internet connectivity and fil
 7. Activate the plugin
 
 == Changelog ==
+
+= 4.0.0 - 13-12-2026 =
+* Breaking: Removed WooCommerce Additional Variation Images compatibility, variation galleries now use WooCommerce core
+* Breaking: Renamed VariationImageClone class to VariationGalleryClone and removed format_attribute_summary() function
+* Add: Copy variation gallery images when setting variation images FROM / TO other variations
+* Add: `woo_variation_duplicator_gallery_image_ids` filter and `woo_variation_duplicator_form` action
+* Fix: Deactivation feedback submission error
+* Security: Added permission check when copying variation images
+* Update: Stricter input validation and type safety
+
+= 3.1.0 - 09-05-2026 =
+* Add: WordPress 7.1+ compatibility
+* Add: WooCommerce 11.1+ compatibility
+* Fix: Compatibility module loading issue
+* Update: Optimize legacy meta synchronization
 
 = 3.0.0 - 10-05-2026 =
 

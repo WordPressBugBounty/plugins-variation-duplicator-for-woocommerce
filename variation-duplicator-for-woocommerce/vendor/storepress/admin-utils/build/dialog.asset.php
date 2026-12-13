@@ -1,1 +1,6 @@
-<?php return array('dependencies' => array('storepress-utils'), 'version' => 'e104c03ddb7aa7a7d482');
+<?php return array(
+	'dependencies' => array(
+		'storepress-utils'
+	),
+	'version' => 'f3413395ded804f2641a'
+);

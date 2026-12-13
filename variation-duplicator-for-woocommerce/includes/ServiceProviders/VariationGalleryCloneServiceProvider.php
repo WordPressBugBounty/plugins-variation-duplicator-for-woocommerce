@@ -1,6 +1,6 @@
 <?php
 	/**
-	 * Compatibility Service Provider Class File.
+	 * Variation Image Clone Service Provider Class File.
 	 *
 	 * Manages service registration and bootstrapping for the plugin's dependency
 	 * injection container. Handles the lifecycle of plugin services including
@@ -19,34 +19,27 @@
 
 	use StorePress\AdminUtils\Abstracts\AbstractServiceProvider;
 	use StorePress\AdminUtils\Traits\SingletonTrait;
-	use StorePress\VariationDuplicator\Features\Compatibility;
-	use StorePress\VariationDuplicator\Traits\UtilityHelperTrait;
+	use StorePress\VariationDuplicator\Features\VariationGalleryClone;
+	use StorePress\VariationDuplicator\Traits\PluginUtilityTrait;
 
 	/**
-	 * Service provider for the Blocks feature.
+	 * Registers and boots all plugin service providers.
 	 *
-	 * Registers and boots the {@see Blocks} service into the DI container.
+	 * @name VariationGalleryCloneServiceProvider
 	 *
-	 * @name    CompatibilityServiceProvider
-	 * @package StorePress/Variation_Duplicator_For_WooCommerce
-	 * @since   2.0.0
-	 *
-	 * @phpstan-use SingletonTrait<CompatibilityServiceProvider>
-	 *
-	 * @example CompatibilityServiceProvider::instance()->register();
-	 * @example CompatibilityServiceProvider::instance()->boot();
+	 * @phpstan-consistent-constructor
 	 */
-class CompatibilityServiceProvider extends AbstractServiceProvider {
+class VariationGalleryCloneServiceProvider extends AbstractServiceProvider {
 
 	use SingletonTrait;
-	use UtilityHelperTrait;
+	use PluginUtilityTrait;
 
 	// =====================================================================
 	// Service Lifecycle Methods
 	// =====================================================================
 
 	/**
-	 * Registers the Compatibility service factory into the DI container.
+	 * Registers the Variation Image Clone service factory into the DI container.
 	 *
 	 * @since  1.0.0
 	 * @return void
@@ -54,21 +47,21 @@ class CompatibilityServiceProvider extends AbstractServiceProvider {
 	 */
 	public function register(): void {
 		$this->get_container()->register(
-			Compatibility::class,
+			VariationGalleryClone::class,
 			function () {
-				return Compatibility::instance();
+				return VariationGalleryClone::instance();
 			}
 		);
 	}
 
 	/**
-	 * Resolves and boots the Compatibility service from the DI container.
+	 * Resolves and boots the Variation Image Clone service from the DI container.
 	 *
 	 * @since  1.0.0
 	 * @return void
 	 * @see    register()
 	 */
 	public function boot(): void {
-		$this->get_container()->get( Compatibility::class );
+		$this->get_container()->get( VariationGalleryClone::class );
 	}
 }

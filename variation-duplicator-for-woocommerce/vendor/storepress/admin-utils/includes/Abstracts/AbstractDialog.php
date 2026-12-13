@@ -21,7 +21,7 @@
 	use StorePress\AdminUtils\Traits\Internal\InternalPackageTrait;
 	use StorePress\AdminUtils\Traits\MethodShouldImplementTrait;
 
-if ( ! class_exists( '\StorePress\AdminUtils\AbstractDialog' ) ) {
+if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractDialog' ) ) {
 	/**
 	 * Abstract Dialog Class.
 	 *
@@ -43,10 +43,6 @@ if ( ! class_exists( '\StorePress\AdminUtils\AbstractDialog' ) ) {
 	 * - `init()`: Add custom initialization logic.
 	 *
 	 * @name AbstractDialog
-	 *
-	 * @phpstan-use HelperMethodsTrait<AbstractDialog>
-	 * @phpstan-use InternalPackageTrait<AbstractDialog>
-	 * @phpstan-use MethodShouldImplementTrait<AbstractDialog>
 	 *
 	 * @see AbstractDeactivationFeedback For a concrete implementation example.
 	 *
@@ -346,6 +342,9 @@ if ( ! class_exists( '\StorePress\AdminUtils\AbstractDialog' ) ) {
 		 * @see self::render() Where this check is performed.
 		 */
 		public function has_capability(): bool {
+
+			$this->subclass_should_implement( __FUNCTION__ );
+
 			return true;
 		}
 
@@ -371,7 +370,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\AbstractDialog' ) ) {
 		 * - `data-label`: Original button text (for restoring after processing).
 		 * - `data-processing`: Text shown while processing.
 		 *
-		 * @return array<int, array{type: string, label: string, attributes: array<string, mixed>, spinner?: bool}> Button configurations.
+		 * @return array<array-key, array{type: string, label: string, attributes: array<array-key, mixed>, spinner?: bool}> Button configurations.
 		 *
 		 * @throws \WP_Exception Logs a notice that subclass should implement this method.
 		 *
@@ -487,7 +486,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\AbstractDialog' ) ) {
 
 				$html[] = $is_button ? sprintf( '<button %s>', $this->get_html_attributes( $attributes ) ) : sprintf( '<a %s>', $this->get_html_attributes( $attributes ) );
 				$html[] = $has_spinner ? '<span class="spinner"></span>' : '';
-				$html[] = sprintf( '<span class="button-text">%s</span>', $label );
+				$html[] = sprintf( '<span class="button-text">%s</span>', esc_html( $label ) );
 				$html[] = $is_button ? '</button>' : '</a>';
 			}
 

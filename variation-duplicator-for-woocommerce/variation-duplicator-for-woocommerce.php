@@ -8,12 +8,12 @@
 	 * Plugin URI: https://wordpress.org/plugins/variation-duplicator-for-woocommerce/
 	 * Description: Duplicate WooCommerce variable product variations with its all available properties including Variation Price, Variation Image, and SKU in just a single click.
 	 * Author: Emran Ahmed
-	 * Version: 3.0.0
+	 * Version: 4.0.0
 	 * Requires PHP: 7.4
 	 * Requires at least: 5.6
-	 * Tested up to: 6.9
-	 * WC requires at least: 5.6
-	 * WC tested up to: 10.7
+	 * Tested up to: 7.2
+	 * WC requires at least: 11.0
+	 * WC tested up to: 11.3
 	 * Text Domain: variation-duplicator-for-woocommerce
 	 * License: GPL v3 or later
 	 * License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -50,7 +50,7 @@ function variation_duplicator_for_woocommerce(): Plugin {
 	 * @return void
 	 * @since 1.0.0
 	 */
-function variation_duplicator_for_woocommerce_init() {
+function variation_duplicator_for_woocommerce_init(): void {
 	if ( ! class_exists( 'WooCommerce', false ) ) {
 		return;
 	}

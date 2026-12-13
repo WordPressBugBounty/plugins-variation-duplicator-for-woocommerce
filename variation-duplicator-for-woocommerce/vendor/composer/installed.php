@@ -1,8 +1,8 @@
 <?php return array(
     'root' => array(
         'name' => 'storepress/variation-duplicator-for-woocommerce',
-        'pretty_version' => '3.0.0',
-        'version' => '3.0.0.0',
+        'pretty_version' => '4.0.0',
+        'version' => '4.0.0.0',
         'reference' => null,
         'type' => 'wordpress-plugin',
         'install_path' => __DIR__ . '/../../',
@@ -11,9 +11,9 @@
     ),
     'versions' => array(
         'automattic/jetpack-autoloader' => array(
-            'pretty_version' => 'v5.0.17',
-            'version' => '5.0.17.0',
-            'reference' => '6933cc3d91d155ed6935d9c189077e7e1a8845bd',
+            'pretty_version' => 'v6.0.4',
+            'version' => '6.0.4.0',
+            'reference' => 'd7ac81dbe5c7ef4ad32fffe32a584d6b111b2440',
             'type' => 'composer-plugin',
             'install_path' => __DIR__ . '/../automattic/jetpack-autoloader',
             'aliases' => array(),
@@ -29,17 +29,17 @@
             'dev_requirement' => false,
         ),
         'storepress/admin-utils' => array(
-            'pretty_version' => '3.3.4',
-            'version' => '3.3.4.0',
-            'reference' => '72ea749113e295a23f59f45d656d80c4d8ceda92',
+            'pretty_version' => '5.1.0',
+            'version' => '5.1.0.0',
+            'reference' => '20958f159a88d0eaceb0f455a2aeae13ea9fc421',
             'type' => 'library',
             'install_path' => __DIR__ . '/../storepress/admin-utils',
             'aliases' => array(),
             'dev_requirement' => false,
         ),
         'storepress/variation-duplicator-for-woocommerce' => array(
-            'pretty_version' => '3.0.0',
-            'version' => '3.0.0.0',
+            'pretty_version' => '4.0.0',
+            'version' => '4.0.0.0',
             'reference' => null,
             'type' => 'wordpress-plugin',
             'install_path' => __DIR__ . '/../../',

@@ -61,11 +61,18 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 		/**
 		 * Cached saved options.
 		 *
-		 * @var array<string, mixed>
+		 * @var array<array-key, array<array-key, array<array-key, mixed>|bool|float|int|string|null>|bool|float|int|string|null>
 		 *
 		 * @since 1.0.0
 		 */
 		protected array $options = array();
+
+		/**
+		 * All fields.
+		 *
+		 * @var array<array-key, Field>
+		 */
+		protected array $all_fields = array();
 
 		// =========================================================================
 		// Abstract Methods
@@ -104,7 +111,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 
 			$this->factory = $factory ?? SettingsFactory::instance();
 
-			$this->register_rest_api();
+			$this->register_api();
 			parent::__construct();
 		}
 
@@ -127,16 +134,58 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 		 * @since 1.0.0
 		 */
 		final public function page_init(): void {
-
 			// Register admin scripts on admin_enqueue_scripts hook.
-			add_action( 'admin_enqueue_scripts', array( $this, 'register_admin_scripts' ), 20 );
+			if ( $this->is_current_page() ) {
+				add_action( 'admin_enqueue_scripts', array( $this, 'register_admin_scripts' ), 20 );
+			}
 
 			// Add settings link to plugin action links.
 			foreach ( $this->get_plugins_basename() as $basename ) {
 				add_filter( 'plugin_action_links_' . $basename, array( $this, 'plugin_action_links' ), 15 );
+				add_filter( 'network_admin_plugin_action_links_' . $basename, array( $this, 'plugin_action_links' ), 15 );
 			}
+		}
 
-			$this->settings_actions();
+		// =========================================================================
+		// Page Configuration Methods
+		// =========================================================================
+
+		/**
+		 * Get the base page slug for the submenu page.
+		 *
+		 * @return string
+		 *
+		 * @since 1.0.0
+		 *
+		 * @see   self::get_current_page_slug()
+		 */
+		public function get_page_slug(): string {
+			return $this->get_plugin_slug();
+		}
+
+		/**
+		 * Get the page title displayed in the browser title bar.
+		 *
+		 * @return string
+		 *
+		 * @since 1.0.0
+		 */
+		public function get_page_title(): string {
+
+			$this->subclass_should_implement( __FUNCTION__ );
+
+			return $this->get_plugin_name();
+		}
+
+		/**
+		 * Get the submenu item title displayed in the admin menu.
+		 *
+		 * @return string
+		 *
+		 * @since 1.0.0
+		 */
+		public function get_page_menu_title(): string {
+			return $this->get_plugin_name();
 		}
 
 		/**
@@ -147,7 +196,9 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 		 * @since 1.0.0
 		 */
 		public function page_loaded(): void {
+
 			$this->enqueue_scripts();
+			$this->settings_actions();
 			$this->settings_messages();
 		}
 
@@ -162,16 +213,29 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 		 *
 		 * @since 1.0.0
 		 *
-		 * @see self::settings_id()
+		 * @see   self::settings_id()
 		 */
 		public function get_settings_id(): string {
 			return $this->settings_id();
 		}
 
 		/**
+		 * Public accessor for the settings ID.
+		 *
+		 * @return string
+		 *
+		 * @since 1.0.0
+		 *
+		 * @see   self::settings_id()
+		 */
+		public function get_option_name(): string {
+			return $this->get_settings_id();
+		}
+
+		/**
 		 * Define settings tabs. Override in subclass.
 		 *
-		 * @return array<string, mixed>
+		 * @return array<array-key, string|array{name: string, id?: string, icon?: string|null, sidebar?: numeric|bool, sidebar_width?: numeric, hidden?: bool, external?: false|string, css-classes?: string[]}>
 		 *
 		 * @since 1.0.0
 		 */
@@ -184,13 +248,13 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 		/**
 		 * Get settings tabs defined in add_settings().
 		 *
-		 * @return array<string, mixed>
+		 * @return array<array-key, string|array{name: string, id?: string, icon?: string|null, sidebar?: numeric|bool, sidebar_width?: numeric, hidden?: bool, external?: false|string, css-classes?: string[]}>
 		 *
 		 * @since 1.0.0
 		 *
-		 * @see self::add_settings()
+		 * @see   self::add_settings()
 		 */
-		final public function get_settings(): array {
+		final public function get_registered_tabs(): array {
 			return $this->add_settings();
 		}
 
@@ -216,7 +280,8 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 		 *     'settings_error_message_text': string,
 		 *     'settings_updated_message_text': string,
 		 *     'settings_deleted_message_text': string,
-		 *     'settings_tab_not_available_text': string
+		 *     'settings_tab_not_available_text': string,
+		 *     'method_called_before_init': string
 		 * }
 		 *
 		 * @since 1.0.0
@@ -233,6 +298,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 				'settings_updated_message_text'   => 'Settings Saved',
 				'settings_deleted_message_text'   => 'Settings Reset',
 				'settings_tab_not_available_text' => 'Settings Tab is not available.',
+				'method_called_before_init'       => 'This method should not be called before init.',
 			);
 		}
 
@@ -254,7 +320,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 		/**
 		 * Additional allowed HTML tags for field output. Override to customize.
 		 *
-		 * @return array<string, mixed>
+		 * @return array<string,array<array-key, string|array<string, mixed>>>
 		 *
 		 * @since 1.0.0
 		 */
@@ -285,30 +351,41 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 		 * @since 1.0.0
 		 */
 		final public function get_current_tab(): string {
+
 			$default_tab_query_key = $this->default_tab_name();
 
 			$available_tab_keys = array_keys( $this->get_tabs() );
 
 			$tab_query_key = in_array( $default_tab_query_key, $available_tab_keys, true ) ? $default_tab_query_key : (string) $available_tab_keys[0];
 
-			$tab = $this->http_get_var( 'tab', sanitize_title( $tab_query_key ) );
+			$has_tab = isset( $_REQUEST['tab'] ) && is_string( $_REQUEST['tab'] ); //phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Getting current tab.
 
-			return sanitize_title( wp_unslash( $tab ) );
+			return $has_tab ? sanitize_key( wp_unslash( $_REQUEST['tab'] ) ) : sanitize_key( wp_unslash( $tab_query_key ) ); //phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Getting current tab or response default.
 		}
 
 		/**
 		 * Get all tabs configuration with callbacks.
 		 *
-		 * @return array<int|string, mixed>
+		 * @return array<array-key, array{name: string, id: string, icon: string|null, sidebar: bool, sidebar_width: numeric, hidden: bool, external: false|string, css-classes: string[], buttons: bool, page_callback: callable|null, fields_callback: (callable(): array<array-key, array<array-key, mixed>>)|null, sidebar_callback: callable|null}>
 		 *
 		 * @since 1.0.0
 		 */
 		final public function get_tabs(): array {
-			$tabs = $this->get_settings();
+			$tabs = $this->get_registered_tabs();
 			$navs = array();
 
+			/**
+			 * First tab.
+			 *
+			 * @var int|string $first_key
+			 */
 			$first_key = array_key_first( $tabs );
 
+			/**
+			 * Hints.
+			 *
+			 * @var string $key
+			 */
 			foreach ( $tabs as $key => $tab ) {
 				if ( is_string( $first_key ) && $this->is_empty_string( $first_key ) ) {
 					$key = $this->default_tab_name();
@@ -318,41 +395,83 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 					$key = $this->default_tab_name();
 				}
 
-				$item = array(
-					'id'            => $key,
-					'name'          => $tab,
-					'hidden'        => false,
-					'external'      => false,
-					'icon'          => null,
-					'css-classes'   => array(),
-					'sidebar'       => true,
-					'sidebar_width' => 20,
-					// page_callback, fields_callback, sidebar_callback are added below.
+				$config = is_array( $tab ) ? $tab : array( 'name' => $tab );
+
+				$sidebar       = $config['sidebar'] ?? true;
+				$sidebar_width = $config['sidebar_width'] ?? 20;
+
+				// A numeric 'sidebar' doubles as the sidebar width.
+				if ( is_numeric( $sidebar ) ) {
+					$sidebar_width = absint( $sidebar );
+					$sidebar       = true;
+				}
+
+				$page_callback    = array( $this, $this->get_page_callback_fn_name( $key ) );
+				$fields_callback  = array( $this, $this->get_fields_callback_fn_name( $key ) );
+				$sidebar_callback = array( $this, $this->get_sidebar_callback_fn_name( $key ) );
+
+				$navs[ $key ] = array(
+					'id'               => $config['id'] ?? $key,
+					'name'             => $config['name'],
+					'hidden'           => $config['hidden'] ?? false,
+					'external'         => $config['external'] ?? false,
+					'icon'             => $config['icon'] ?? null,
+					'css-classes'      => $config['css-classes'] ?? array(),
+					'sidebar'          => true === $sidebar,
+					'sidebar_width'    => $sidebar_width,
+					'buttons'          => ! is_callable( $page_callback ),
+					'page_callback'    => is_callable( $page_callback ) ? $page_callback : null,
+					'fields_callback'  => is_callable( $fields_callback ) ? $fields_callback : null,
+					'sidebar_callback' => is_callable( $sidebar_callback ) ? $sidebar_callback : null,
 				);
-
-				if ( is_array( $tab ) ) {
-					$navs[ $key ] = wp_parse_args( $tab, $item );
-				} else {
-					$navs[ $key ] = $item;
-				}
-
-				if ( is_numeric( $navs[ $key ]['sidebar'] ) ) {
-					$navs[ $key ]['sidebar_width'] = absint( $navs[ $key ]['sidebar'] );
-					$navs[ $key ]['sidebar']       = true;
-				}
-
-				$page_callback    = array( $this, sprintf( $this->page_callback_fn_name_convention, $key ) );
-				$fields_callback  = array( $this, sprintf( $this->fields_callback_fn_name_convention, $key ) );
-				$sidebar_callback = array( $this, sprintf( $this->sidebar_callback_fn_name_convention, $key ) );
-
-				$navs[ $key ]['buttons'] = ! is_callable( $page_callback );
-
-				$navs[ $key ]['page_callback']    = is_callable( $page_callback ) ? $page_callback : null;
-				$navs[ $key ]['fields_callback']  = is_callable( $fields_callback ) ? $fields_callback : null;
-				$navs[ $key ]['sidebar_callback'] = is_callable( $sidebar_callback ) ? $sidebar_callback : null;
 			}
 
 			return $navs;
+		}
+
+		/**
+		 * Get the expected page callback method name for a given tab.
+		 *
+		 * Returns the method name following the convention (e.g. `add_{tab}_settings_page`).
+		 *
+		 * @param string $tab_id Tab identifier.
+		 *
+		 * @return string Method name, e.g. `add_general_settings_page`.
+		 *
+		 * @since 1.0.0
+		 */
+		public function get_page_callback_fn_name( string $tab_id ): string {
+			return sprintf( $this->page_callback_fn_name_convention, $this->convert_to_snake_key( $tab_id ) );
+		}
+
+		/**
+		 * Get the expected fields callback method name for a given tab.
+		 *
+		 * Returns the method name following the convention (e.g. `add_{tab}_settings_fields`).
+		 *
+		 * @param string $tab_id Tab identifier.
+		 *
+		 * @return string Method name, e.g. `add_general_settings_fields`.
+		 *
+		 * @since 1.0.0
+		 */
+		public function get_fields_callback_fn_name( string $tab_id ): string {
+			return sprintf( $this->fields_callback_fn_name_convention, $this->convert_to_snake_key( $tab_id ) );
+		}
+
+		/**
+		 * Get the expected sidebar callback method name for a given tab.
+		 *
+		 * Returns the method name following the convention (e.g. `add_{tab}_settings_sidebar`).
+		 *
+		 * @param string $tab_id Tab identifier.
+		 *
+		 * @return string Method name, e.g. `add_general_settings_sidebar`.
+		 *
+		 * @since 1.0.0
+		 */
+		public function get_sidebar_callback_fn_name( string $tab_id ): string {
+			return sprintf( $this->sidebar_callback_fn_name_convention, $this->convert_to_snake_key( $tab_id ) );
 		}
 
 		/**
@@ -360,7 +479,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 		 *
 		 * @param string $tab_id Optional. Tab identifier. Default empty string.
 		 *
-		 * @return array<string, mixed>
+		 * @return array{name: string, id: string, icon: string|null, sidebar: bool, sidebar_width: numeric, hidden: bool, external: false|string, css-classes: string[], buttons: bool, page_callback: callable|null, fields_callback: (callable(): array<array-key, array<array-key, mixed>>)|null, sidebar_callback: callable|null}
 		 *
 		 * @since 1.0.0
 		 */
@@ -369,11 +488,24 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 
 			$_tab_id = $this->is_empty_string( $tab_id ) ? $this->get_current_tab() : $tab_id;
 
-			return $tabs[ $_tab_id ] ?? array(
-				'page_callback' => function () {
+			$notice = array(
+				'id'               => $_tab_id,
+				'name'             => '',
+				'hidden'           => false,
+				'external'         => false,
+				'icon'             => null,
+				'css-classes'      => array(),
+				'sidebar'          => false,
+				'sidebar_width'    => 20,
+				'buttons'          => false,
+				'page_callback'    => function () {
 					printf( '<div class="notice error"><p>%s</p></div>', esc_html( $this->get_localized_string( 'settings_tab_not_available_text' ) ) );
 				},
+				'fields_callback'  => null,
+				'sidebar_callback' => null,
 			);
+
+			return $tabs[ $_tab_id ] ?? $notice;
 		}
 
 		/**
@@ -446,7 +578,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 		/**
 		 * Get tab fields callback.
 		 *
-		 * @return callable|null
+		 * @return (callable(): array<array-key, array<array-key, mixed>>)|null
 		 *
 		 * @since 1.0.0
 		 */
@@ -463,7 +595,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 		 *
 		 * @since 1.0.0
 		 */
-		private function get_tab_sidebar(): ?callable {
+		private function get_tab_sidebar_callback(): ?callable {
 			$data = $this->get_tab();
 
 			return $data['sidebar_callback'];
@@ -476,11 +608,16 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 		/**
 		 * Get all fields from all tabs indexed by field ID.
 		 *
-		 * @return Field[]
+		 * @return array<array-key, Field>
 		 *
 		 * @since 1.0.0
 		 */
-		public function get_all_fields(): array {
+		final public function get_all_fields(): array {
+
+			if ( ! $this->is_empty_array( $this->all_fields ) ) {
+				return $this->all_fields;
+			}
+
 			$tabs = $this->get_tabs();
 
 			$all_fields = array();
@@ -500,7 +637,51 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 				}
 			}
 
+			$this->all_fields = $all_fields;
+
 			return $all_fields;
+		}
+
+		/**
+		 * Get readonly fields like private and constant fields for rest.
+		 *
+		 * @return array<array-key, Field>
+		 */
+		final public function get_readonly_fields_for_rest(): array {
+
+			$fields         = $this->get_all_fields();
+			$private_fields = array();
+			foreach ( $fields as $field ) {
+
+				if ( ! $field->is_allowed_in_rest() ) {
+					continue;
+				}
+
+				if ( $field->is_private() || $field->has_constant_value() ) {
+					$private_fields[ $field->get_id() ] = $field;
+				}
+			}
+
+			return $private_fields;
+		}
+
+		/**
+		 * Get private fields.
+		 *
+		 * @return array<array-key, Field>
+		 */
+		final public function get_all_private_fields(): array {
+
+			$fields         = $this->get_all_fields();
+			$private_fields = array();
+
+			foreach ( $fields as $field ) {
+				if ( $field->is_private() ) {
+					$private_fields[ $field->get_id() ] = $field;
+				}
+			}
+
+			return $private_fields;
 		}
 
 		/**
@@ -569,6 +750,11 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 
 				if ( is_callable( $fields_callback ) ) {
 					$fields = call_user_func( $fields_callback );
+					/**
+					 * Tabs.
+					 *
+					 * @var array{type:string} $field
+					 */
 					foreach ( $fields as $field ) {
 						$all_types[] = $field['type'];
 					}
@@ -606,12 +792,17 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 			$_field_keys = array();
 
 			foreach ( $tabs as $tab ) {
+
 				$tab_id          = $tab['id'];
 				$fields_callback = $tab['fields_callback'];
 
 				if ( is_callable( $fields_callback ) ) {
 					$fields = $fields_callback();
-					/* @var array<string, mixed> $field */
+					/**
+					 * Fields.
+					 *
+					 * @var array{id:string, type:string} $field
+					 */
 					foreach ( $fields as $field ) {
 						if ( 'section' === $field['type'] ) {
 							continue;
@@ -619,7 +810,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 
 						if ( in_array( $field['id'], $_field_keys, true ) ) {
 
-							$fields_fn_name = sprintf( $this->fields_callback_fn_name_convention, $tab_id );
+							$fields_fn_name = $this->get_fields_callback_fn_name( $tab_id );
 							$message        = sprintf( 'Duplicate field id "<strong>%s</strong>" found. Please use unique field id.', $field['id'] );
 
 							wp_trigger_error( $fields_fn_name, $message );
@@ -648,6 +839,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 		 */
 		public function get_field_id( string $field_id, $option_id = '' ): string {
 			$string_option_id = (string) $option_id;
+
 			return $this->is_empty_string( $string_option_id ) ? sprintf( '%s', $field_id ) : sprintf( '%s__%s', $field_id, $option_id );
 		}
 
@@ -678,6 +870,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 		 */
 		public function get_group_field_id( string $group_id, string $field_id, $option_id = '' ): string {
 			$string_option_id = (string) $option_id;
+
 			return $this->is_empty_string( $string_option_id ) ? sprintf( '%s__%s__group', $group_id, $field_id ) : sprintf( '%s__%s__%s__group', $group_id, $field_id, $option_id );
 		}
 
@@ -708,7 +901,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 		 * @since 1.0.0
 		 */
 		public function render(): void {
-			include_once $this->get_package_templates_path() . '/classic-template.php';
+			include_once $this->get_package_templates_path() . '/options-template.php';
 		}
 
 		/**
@@ -736,7 +929,6 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 
 			$navs = array();
 
-			/* @var array<int|string, mixed> $tab */
 			foreach ( $tabs as $tab_id => $tab ) {
 
 				if ( true === $tab['hidden'] ) {
@@ -752,27 +944,29 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 
 				$tab_url    = false === $tab['external'] ? $this->get_tab_uri( $tab_id ) : $tab['external'];
 				$tab_target = false === $tab['external'] ? '_self' : '_blank';
-				$icon       = is_null( $tab['icon'] ) ? '' : sprintf( '<span class="%s"></span>', $tab['icon'] );
+				$icon       = is_null( $tab['icon'] ) ? '' : sprintf( '<span class="%s"></span>', esc_attr( $tab['icon'] ) );
 				$attributes = $tab['attributes'];
 
 				$attrs = implode(
 					' ',
 					array_map(
-						function ( $key ) use ( $attributes ) {
+						static function ( $key ) use ( $attributes ) {
 
-							if ( is_bool( $attributes[ $key ] ) ) {
-								return $attributes[ $key ] ? $key : '';
+										$attribute = $attributes[ $key ] ?? '';
+
+							if ( is_bool( $attribute ) ) {
+								return $attribute ? $key : '';
 							}
 
-							return sprintf( '%s="%s"', $key, esc_attr( $attributes[ $key ] ) );
+										return sprintf( '%s="%s"', esc_attr( $key ), esc_attr( $attribute ) );
 						},
 						array_keys( $attributes )
 					)
 				);
 
-				// @TODO: Update with common script. // $this->>get_html_attributes()
+				// @TODO: Update with common script. // $this->get_html_attributes()
 
-				$navs[] = sprintf( '<a %s target="%s" href="%s" class="%s">%s</span><span>%s</span></a>', $attrs, esc_attr( $tab_target ), esc_url( $tab_url ), esc_attr( implode( ' ', $tab['css-classes'] ) ), wp_kses_post( $icon ), esc_html( $tab['name'] ) );
+				$navs[] = sprintf( '<a %s target="%s" href="%s" class="%s">%s<span>%s</span></a>', $attrs, esc_attr( $tab_target ), esc_url( $tab_url ), esc_attr( implode( ' ', $tab['css-classes'] ) ), wp_kses_post( $icon ), esc_html( $tab['name'] ) );
 			}
 
 			return $navs;
@@ -812,10 +1006,28 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 					$this->display_buttons();
 				}
 			} else {
-				$fields_fn_name      = sprintf( $this->fields_callback_fn_name_convention, $current_tab );
-				$page_fn_name        = sprintf( $this->page_callback_fn_name_convention, $current_tab );
+				$classes             = array();
+				$fields_fn_name      = $this->get_fields_callback_fn_name( $current_tab );
+				$page_fn_name        = $this->get_page_callback_fn_name( $current_tab );
 				$class_relative_path = $this->get_class_relative_path( $this );
-				$message             = sprintf( 'Should return fields array from "<strong>%s</strong>". Or For custom page create "<strong>%s</strong>" in <strong>%s</strong><br />', $fields_fn_name, $page_fn_name, $class_relative_path );
+				$classes[]           = $class_relative_path;
+
+				$parent_class_relative_path = '';
+				if ( $this->has_parent_class( $this ) ) {
+					$parent_class_relative_path = $this->get_parent_class_relative_path( $this );
+					$classes[]                  = $parent_class_relative_path;
+				}
+
+				$classes = array_map(
+					static function ( string $class_file ) {
+							return sprintf( 'in <strong>%s</strong> file.', $class_file );
+					},
+					$classes
+				);
+
+				$classes_files = implode( '<br /> or ', $classes );
+
+				$message = sprintf( 'Should return fields array from "<strong>%s</strong>". Or For custom page create "<strong>%s</strong>"<br /> %s<br /><br />', $fields_fn_name, $page_fn_name, $classes_files );
 				wp_trigger_error( '', $message );
 			}
 		}
@@ -843,7 +1055,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 		 * @since 1.0.0
 		 */
 		final public function display_sidebar(): void {
-			$tab_sidebar = $this->get_tab_sidebar();
+			$tab_sidebar = $this->get_tab_sidebar_callback();
 			// Load sidebar based on callback.
 			if ( is_callable( $tab_sidebar ) ) {
 				$tab_sidebar();
@@ -862,7 +1074,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 		 */
 		public function get_default_sidebar(): void {
 			$current_tab       = $this->get_current_tab();
-			$callback_function = sprintf( $this->sidebar_callback_fn_name_convention, $current_tab );
+			$callback_function = $this->get_sidebar_callback_fn_name( $current_tab );
 
 			/* translators: %s: Method name. */
 			$message  = sprintf( esc_html__( "Method '%s' not implemented. Must be overridden in subclass." ), __FUNCTION__ );
@@ -878,7 +1090,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 		 * @since 1.0.0
 		 */
 		public function display_buttons(): void {
-			$submit_button      = get_submit_button( '', 'primary large', 'submit', false, '' );
+			$submit_button      = get_submit_button( '', 'primary large', 'submit', false, 'disabled' );
 			$reset_button       = $this->get_reset_button();
 			$allowed_input_html = $this->get_kses_allowed_input_html();
 			printf( '<p class="submit">%s %s</p>', wp_kses( $submit_button, $allowed_input_html ), wp_kses_post( $reset_button ) );
@@ -908,40 +1120,47 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 		/**
 		 * Get settings URI query arguments.
 		 *
-		 * @param array<string, mixed> $extra Optional. Additional arguments. Default empty array.
+		 * @param array<array-key, mixed> $extra Optional. Additional arguments. Default empty array.
 		 *
-		 * @return array<string, mixed>
+		 * @return array<array-key, mixed>
 		 *
 		 * @since 1.0.0
 		 */
 		public function get_uri_args( array $extra = array() ): array {
 			$current_tab = $this->get_current_tab();
 
-			$args = array(
-				'page' => $this->get_current_page_slug(),
-			);
+			$args = array();
 
 			if ( ! $this->is_empty_string( $current_tab ) ) {
 				$args['tab'] = $current_tab;
 			}
 
-			return wp_parse_args( $extra, $args );
+			return array_merge( $args, $extra );
 		}
 
 		/**
 		 * Get full admin URL for the settings page.
 		 *
-		 * @param array<string, mixed> $extra Optional. Additional query arguments. Default empty array.
+		 * @param array<array-key, mixed> $extra Optional. Additional query arguments. Default empty array.
 		 *
 		 * @return string
 		 *
 		 * @since 1.0.0
 		 */
 		public function get_settings_uri( array $extra = array() ): string {
-			$admin_url = $this->is_submenu() ? $this->get_menu_slug() : 'admin.php';
-			$args      = $this->get_uri_args( $extra );
 
-			return admin_url( add_query_arg( $args, $admin_url ) );
+			$args = $this->get_uri_args( $extra );
+
+			return $this->get_current_page_uri( $args );
+		}
+
+		/**
+		 * Form Action URI.
+		 *
+		 * @return string
+		 */
+		public function get_form_action_uri(): string {
+			return admin_url( 'options.php' );
 		}
 
 		/**
@@ -960,7 +1179,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 		/**
 		 * Get form action URI.
 		 *
-		 * @param array<string, mixed> $extra Optional. Additional arguments. Default empty array.
+		 * @param array<array-key, mixed> $extra Optional. Additional arguments. Default empty array.
 		 *
 		 * @return string
 		 *
@@ -1002,10 +1221,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 		 * @since 1.0.0
 		 */
 		final public function get_option_group_name(): string {
-			$page = $this->get_current_page_slug();
-			$tab  = $this->get_current_tab();
-
-			return sprintf( '%s-%s', $page, $tab );
+			return $this->get_settings_id();
 		}
 
 		// =========================================================================
@@ -1020,19 +1236,30 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 		 * @since 1.0.0
 		 */
 		final public function settings_actions(): void {
-			if ( is_null( $this->http_request_var( 'action' ) ) || $this->http_get_var( 'page' ) !== $this->get_current_page_slug() ) {
+
+			// Bail if this is not an admin page.
+			if ( ! $this->is_current_page() ) {
+				return;
+			}
+
+			// Bail if this is not an action.
+			if ( ! isset( $_REQUEST['action'] ) ) {
+				return;
+			}
+
+			if ( ! $this->has_page_capability() ) {
 				return;
 			}
 
 			check_admin_referer( $this->get_nonce_action() );
 
-			$plugin_page    = sanitize_text_field( wp_unslash( $this->http_get_var( 'page' ) ) );
-			$current_action = sanitize_text_field( wp_unslash( $this->http_request_var( 'action' ) ) );
+			$current_action = is_string( $_REQUEST['action'] ) ? sanitize_key( wp_unslash( $_REQUEST['action'] ) ) : '';
+			$plugin_page    = sanitize_key( wp_unslash( $this->get_current_page() ) );
 
 			$has_plugin_page = ! $this->is_empty_string( $plugin_page );
 			$has_action      = ! $this->is_empty_string( $current_action );
 
-			if ( $has_plugin_page && $has_action && $plugin_page === $this->get_current_page_slug() ) {
+			if ( $has_plugin_page && $has_action ) {
 				$this->process_actions( $current_action );
 			}
 		}
@@ -1047,57 +1274,20 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 		 * @since 1.0.0
 		 */
 		public function process_actions( string $current_action ): void {
-			if ( 'update' === $current_action ) {
-				$this->process_action_update();
-			}
 
 			if ( 'reset' === $current_action ) {
 				$this->process_action_reset();
 			}
-		}
-
-		/**
-		 * Process update settings action.
-		 *
-		 * @return void
-		 *
-		 * @since 1.0.0
-		 */
-		public function process_action_update(): void {
-			check_admin_referer( $this->get_nonce_action() );
-
-			if ( ! isset( $_POST[ $this->get_settings_id() ] ) ) {
-				wp_safe_redirect(
-					$this->get_action_uri(
-						array(
-							'message' => 'error',
-						)
-					)
-				);
-				exit;
-			}
-
-			$_post = map_deep( wp_unslash( $_POST[ $this->get_settings_id() ] ), 'sanitize_text_field' );
-
-			$data = $this->sanitize_fields( $_post );
-
-			$this->update_options( $data );
 
 			/**
-			 * Fires after settings have been updated.
+			 * Fires after a settings form action has been processed.
 			 *
-			 * @param AbstractSettings $settings The settings instance.
+			 * @param string           $current_action The action that was processed ('update' or 'reset').
+			 * @param AbstractSettings $settings       The current settings instance.
 			 *
 			 * @since 1.0.0
 			 */
-			do_action( 'storepress_admin_utils_services_settings_after_action_update', $this );
-
-			wp_safe_redirect(
-				$this->get_action_uri(
-					array( 'message' => 'updated' )
-				)
-			);
-			exit;
+			do_action( 'storepress_admin_utils_services_settings_process_action', $current_action, $this );
 		}
 
 		/**
@@ -1121,25 +1311,156 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 			 */
 			do_action( 'storepress_admin_utils_services_settings_after_action_reset', $this );
 
-			wp_safe_redirect(
-				$this->get_action_uri(
-					array( 'message' => 'deleted' )
-				)
-			);
+			wp_safe_redirect( $this->get_action_uri( array( 'message' => 'deleted' ) ) );
 			exit;
+		}
+
+		/**
+		 * Get default values.
+		 *
+		 * @return array<array-key, mixed>
+		 */
+		public function get_default_values(): array {
+			$fields = $this->get_all_fields();
+
+			$default_values = array();
+
+			foreach ( $fields as $key => $field ) {
+				$default = $field->get_default_value();
+				$type    = $field->get_type();
+
+				// Do not add ANY constant value.
+				if ( $field->has_constant_value() ) {
+					continue;
+				}
+
+				// Do not add any Private Value.
+				if ( $field->is_private() ) {
+					continue;
+				}
+
+				if ( 'number' === $type ) {
+					$default = absint( $default );
+				}
+
+				$default_values[ $key ] = $default;
+			}
+
+			return $default_values;
+		}
+
+		/**
+		 * Get rest schema.
+		 *
+		 * @return array<array-key, mixed>
+		 */
+		public function get_rest_schema(): array {
+
+			$fields = $this->get_all_fields();
+
+			$properties = array();
+
+			foreach ( $fields as $field ) {
+
+				if ( ! $field->is_allowed_in_rest() ) {
+					continue;
+				}
+
+				$properties[ $field->get_id() ] = $field->get_property();
+			}
+
+			return array(
+				'type'                 => 'object',
+				'additionalProperties' => false,
+				'properties'           => $properties,
+			);
+		}
+
+		/**
+		 * Register settings.
+		 *
+		 * @return void
+		 */
+		public function register_settings(): void {
+
+			$setting_args = array(
+				'type'              => 'object',
+				'description'       => $this->get_page_title(),
+				'default'           => $this->get_default_values(),
+				'sanitize_callback' => array( $this, 'sanitize_settings' ),
+				'show_in_rest'      => array(
+					'schema' => $this->get_rest_schema(),
+				),
+			);
+
+			register_setting( $this->get_option_group_name(), $this->get_option_name(), $setting_args );
+		}
+
+		/**
+		 * Sanitize before save.
+		 *
+		 * @param array<array-key, mixed>|null $post POST Data.
+		 *
+		 * @return array<array-key, mixed>
+		 */
+		public function sanitize_settings( ?array $post ): array {
+
+			/**
+			 * Old data.
+			 *
+			 * @var array<array-key, mixed> $old_data
+			 */
+			$old_data = $this->get_options();
+
+			if ( null === $post ) {
+				return $old_data;
+			}
+
+			$data = $this->sanitize_fields( $post );
+
+			$public_data = $this->before_update_options( $data['public'] );
+
+			if ( $this->is_empty_array( $old_data ) ) {
+				$current_data = $public_data;
+			} else {
+				$current_data = array_merge( $old_data, $public_data );
+			}
+
+			if ( isset( $data['private'] ) && ! $this->is_empty_array( $data['private'] ) ) {
+				$fields       = $this->get_all_private_fields();
+				$private_data = $this->before_update_options( $data['private'], true );
+
+				foreach ( $fields as $key => $field ) {
+					$private_id = $field->get_private_name();
+
+					if ( isset( $post[ $key ], $private_data[ $private_id ] ) ) {
+						$private_value = $private_data[ $private_id ];
+						update_option( $private_id, $private_value );
+					}
+				}
+			}
+
+			return $current_data;
 		}
 
 		/**
 		 * Sanitize form fields from POST data.
 		 *
-		 * @param array<string, mixed> $_post The POST data.
+		 * @param array<array-key, mixed> $data The POST data.
 		 *
-		 * @return array{ public: array<string, mixed>, private: array<string, mixed> }
+		 * @return array{ public: array<array-key, mixed>, private: array<array-key, mixed>}
 		 *
 		 * @since 1.0.0
 		 */
-		private function sanitize_fields( array $_post ): array {
-			$fields = $this->get_available_fields();
+		private function sanitize_fields( array $data ): array {
+
+			/**
+			 * Method get_all_fields can save on REST and Classic.
+			 *
+			 * @example:
+			 *      $fields = wp_is_serving_rest_request() ? $this->get_all_fields() : $this->get_available_fields();
+			 */
+			$fields = $this->get_all_fields();
 
 			$public_data  = array();
 			$private_data = array();
@@ -1149,59 +1470,42 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 				$sanitize_callback = $field->get_sanitize_callback();
 				$type              = $field->get_type();
 				$options           = $field->get_options();
+				$value             = $field->get_value();
 				$default           = $field->get_default_value();
+				$is_multiple       = $field->has_attribute( 'multiple' );
+
+				// We do not save CONST value in db.
+				if ( $field->has_constant_value() ) {
+					continue;
+				}
 
 				if ( $field->is_private() ) {
-					$id                  = $field->get_private_name();
-					$private_data[ $id ] = map_deep( $_post[ $key ], $sanitize_callback );
+
+					if ( wp_is_serving_rest_request() ) {
+						continue; // Private Item is readonly on REST environment.
+					}
+
+					if ( isset( $data[ $key ] ) ) {
+						$id                  = $field->get_private_name();
+						$private_data[ $id ] = map_deep( $data[ $key ], $sanitize_callback );
+					}
+
 					continue;
 				}
 
 				// Conditional value key is not set here if it's hidden.
 				// So if is there any default value, we will set.
-				if ( ! isset( $_post[ $key ] ) && ! in_array( $type, array( 'toggle', 'checkbox', 'group' ), true ) ) {
-					$_post[ $key ] = $default;
+				if ( ! isset( $data[ $key ] ) ) {
+
+					$data[ $key ] = $value;
+
+					// Multi SelectBox like select2 empty value should empty array.
+					if ( 'select' === $type && $is_multiple ) {
+						$data[ $key ] = array();
+					}
 				}
 
-				switch ( $type ) {
-					case 'toggle':
-					case 'checkbox':
-						// Add default checkbox and toggle value.
-						if ( ! isset( $_post[ $key ] ) ) {
-							$_post[ $key ] = ( count( $options ) > 0 ) ? array() : 'no';
-						}
-
-						$public_data[ $key ] = map_deep( $_post[ $key ], $sanitize_callback );
-
-						break;
-					case 'group':
-						$group_fields = $field->get_group_fields();
-
-						foreach ( $group_fields as $group_field ) {
-							$group_field_id          = $group_field->get_id();
-							$group_field_type        = $group_field->get_type();
-							$group_field_options     = $group_field->get_options();
-							$group_sanitize_callback = $group_field->get_sanitize_callback();
-							$group_default           = $group_field->get_default_value();
-
-							// Group Conditional value key is not set here if it's hidden.
-							if ( ! isset( $_post[ $key ][ $group_field_id ] ) && ! in_array( $group_field_type, array( 'toggle', 'checkbox' ), true ) ) {
-								$_post[ $key ][ $group_field_id ] = $group_default;
-							}
-
-							// Add default checkbox value.
-							if ( ! isset( $_post[ $key ][ $group_field_id ] ) && in_array( $group_field_type, array( 'toggle', 'checkbox' ), true ) ) {
-								$_post[ $key ][ $group_field_id ] = ( count( $group_field_options ) > 0 ) ? array() : 'no';
-							}
-
-							$public_data[ $key ][ $group_field_id ] = map_deep( $_post[ $key ][ $group_field_id ], $group_sanitize_callback );
-						}
-						break;
-
-					default:
-						$public_data[ $key ] = map_deep( $_post[ $key ], $sanitize_callback );
-						break;
-				}
+				$public_data[ $key ] = map_deep( $data[ $key ], $sanitize_callback );
 			}
 
 			return array(
@@ -1217,91 +1521,106 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 		/**
 		 * Get all saved options from wp_options.
 		 *
-		 * @param array<string, mixed> $default_value Optional. Default empty array.
+		 * @param array<array-key, mixed> $default_values Optional. Default empty array.
 		 *
-		 * @return bool|array<string, mixed>|null
+		 * @return array<array-key, array<array-key, array<array-key, mixed>|bool|float|int|string|null>|bool|float|int|string|null>
 		 *
 		 * @since 1.0.0
 		 */
-		public function get_options( array $default_value = array() ) {
+		public function get_options( array $default_values = array() ) {
 			if ( ! $this->is_empty_array( $this->options ) ) {
 				return $this->options;
 			}
-			$this->options = get_option( $this->get_settings_id(), $default_value );
 
-			return $this->options;
+			/**
+			 * Option value.
+			 *
+			 * @var array<array-key, array<array-key, array<array-key, mixed>|bool|float|int|string|null>|bool|float|int|string|null>|bool $options
+			 */
+			$options = get_option( $this->get_settings_id(), $default_values );
+
+			if ( is_bool( $options ) ) {
+				$options = array();
+			}
+
+			$this->options = $options;
+			return $options;
 		}
 
 		/**
 		 * Get single option value by field ID.
 		 *
-		 * @param string $field_id      The field ID.
-		 * @param mixed  $default_value Optional. Default null.
+		 * @param string                                           $field_id The field ID.
+		 * @param array<array-key, mixed>|bool|numeric|string|null $default_value Optional. Default null.
 		 *
-		 * @return mixed|null
+		 * @return array<array-key, mixed>|bool|numeric|string|null
 		 *
 		 * @since 1.0.0
 		 */
 		public function get_option( string $field_id, $default_value = null ) {
+
+			if ( ! did_action( 'init' ) ) {
+				$string = $this->get_localized_string( 'method_called_before_init' );
+				_doing_it_wrong( __FUNCTION__, esc_html( $string ), '1.0.0' );
+			}
+
 			$field = $this->get_field( $field_id );
 
 			return $field ? $field->get_value( $default_value ) : $default_value;
 		}
 
 		/**
-		 * Get group option value.
+		 * Get single option value directly from stored options, bypassing the field registry.
 		 *
-		 * @param string $group_id      The group ID.
-		 * @param string $field_id      The field ID within the group.
-		 * @param mixed  $default_value Optional. Default null.
+		 * Added so callers can read a saved value before `init`, when fields
+		 * (and therefore `get_field()`) are not registered yet.
 		 *
-		 * @return mixed|null
+		 * @param string                                             $field_id      The field ID.
+		 * @param array<array-key, mixed>|bool|float|int|string|null $default_value Optional. Default null.
 		 *
-		 * @since 1.0.0
+		 * @return array<array-key, mixed>|bool|float|int|string|null
+		 *
+		 * @since 3.6.2
+		 *
+		 * @see   AbstractSettings::get_option()
 		 */
-		public function get_group_option( string $group_id, string $field_id, $default_value = null ) {
-			$field = $this->get_field( $group_id );
+		public function get_option_raw( string $field_id, $default_value = null ) {
 
-			return $field ? $field->get_group_value( $field_id, $default_value ) : $default_value;
+			$options = $this->get_options( array( $field_id => $default_value ) );
+
+			return $options[ $field_id ] ?? $default_value;
 		}
 
 		/**
-		 * Update options with public/private data.
+		 * Get single option value directly from stored options, bypassing the field registry.
 		 *
-		 * @param array<string, mixed> $_data The data to update.
+		 * Added so callers can read a saved value before `init`, when fields
+		 * (and therefore `get_field()`) are not registered yet.
 		 *
-		 * @return void
+		 * @param string                                           $field_id      The field ID.
+		 * @param array<array-key, mixed>|bool|numeric|string|null $default_value Optional. Default null.
 		 *
-		 * @since 1.0.0
+		 * @return array<array-key, mixed>|bool|numeric|string|null
+		 *
+		 * @since 3.9.0
+		 *
+		 * @see   AbstractSettings::get_option()
 		 */
-		private function update_options( array $_data ): void {
-			$old_data = $this->get_options();
-
-			if ( ! $this->is_empty_array( $old_data ) ) {
-				$current_data = array_merge( $old_data, $_data['public'] );
-			} else {
-				$current_data = $_data['public'];
-			}
-
-			foreach ( $_data['private'] as $key => $value ) {
-				update_option( esc_attr( $key ), $value );
-			}
-
-			$_data = $this->before_update_options( $current_data );
-
-			update_option( $this->get_settings_id(), $_data );
+		public function get_raw_option( string $field_id, $default_value = null ) {
+			return $this->get_option_raw( $field_id, $default_value );
 		}
 
 		/**
 		 * Modify option data before saving. Override to customize.
 		 *
-		 * @param array<string, ?mixed> $_data The option data.
+		 * @param array<array-key, mixed> $_data           The option data.
+		 * @param bool                    $is_private_data Is this option private or not..
 		 *
-		 * @return array<string, ?mixed>
+		 * @return array<array-key, mixed>
 		 *
 		 * @since 1.0.0
 		 */
-		public function before_update_options( array $_data ): array {
+		public function before_update_options( array $_data, bool $is_private_data = false ): array {
 			return $_data;
 		}
 
@@ -1328,40 +1647,73 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 		 * @since 1.0.0
 		 */
 		public function settings_messages(): void {
+
 			// We are just checking message request from uri redirect.
-			if ( ! $this->get_message_query_arg_value() ) {
+			if ( ! $this->has_message_query_arg() ) {
 				return;
 			}
 
 			$strings = $this->localize_strings();
 
-			$message = $this->get_message_query_arg_value();
+			$message = sanitize_key( wp_unslash( $this->get_message_query_arg_value() ) );
 
 			if ( 'updated' === $message ) {
 				$this->add_settings_message( $strings['settings_updated_message_text'] );
 			}
+
 			if ( 'deleted' === $message ) {
 				$this->add_settings_message( $strings['settings_deleted_message_text'] );
 			}
+
 			if ( 'error' === $message ) {
 				$this->add_settings_message( $strings['settings_error_message_text'], 'error' );
 			}
 		}
 
 		/**
-		 * Get 'message' query argument value from URL.
+		 * Is settings updated.
 		 *
-		 * @return false|string
+		 * @return bool
+		 */
+		final public function is_settings_updated_query_arg(): bool {
+			return isset( $_GET['settings-updated'] ) && 'true' === $_GET['settings-updated']; //phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Settings updated query value from option.php redirect.
+		}
+
+		/**
+		 * Is message query args.
+		 *
+		 * @return bool
+		 */
+		final public function has_message_query_arg(): bool {
+
+			if ( $this->is_settings_updated_query_arg() ) {
+				return true;
+			}
+
+			return isset( $_GET['message'] ) && is_string( $_GET['message'] ); //phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Action redirect query value.
+		}
+
+		/**
+		 * Get 'message', 'settings-updated' query argument value from URL.
+		 *
+		 * @return string
 		 *
 		 * @since 1.0.0
 		 */
-		final public function get_message_query_arg_value() {
-			// We are just checking message query args request from uri redirect.
-			if ( is_null( $this->http_get_var( 'message' ) ) ) {
-				return false;
+		final public function get_message_query_arg_value(): string {
+
+			if ( $this->is_settings_updated_query_arg() ) {
+				return 'updated';
 			}
 
-			return sanitize_text_field( $this->http_get_var( 'message' ) );
+			$message = ( isset( $_GET['message'] ) && is_string( $_GET['message'] ) ) ? sanitize_key( wp_unslash( $_GET['message'] ) ) : ''; //phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Action redirect query value.
+
+			// We are just checking message query args request from uri redirect.
+			if ( is_string( $message ) && $this->has_message_query_arg() ) {
+				return $message;
+			}
+
+			return '';
 		}
 
 		/**
@@ -1386,7 +1738,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 		 * @since 1.0.0
 		 */
 		final public function add_settings_message( string $message, string $type = 'updated' ): self {
-			add_settings_error( $this->get_current_page_slug(), sprintf( '%s_message', $this->get_settings_id() ), $message, $type );
+			add_settings_error( $this->get_current_page_slug(), sprintf( '%s_message', $this->get_settings_id() ), wp_kses_post( $message ), $type );
 
 			return $this;
 		}
@@ -1394,18 +1746,6 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 		// =========================================================================
 		// Admin Page Methods
 		// =========================================================================
-
-		/**
-		 * Check if current page is this settings admin page.
-		 *
-		 * @return bool
-		 *
-		 * @since 1.0.0
-		 */
-		public function is_admin_page(): bool {
-			// We have to check is valid current page.
-			return ( is_admin() && $this->get_current_page_slug() === $this->http_get_var( 'page' ) );
-		}
 
 		/**
 		 * Add settings link to plugin action links.
@@ -1418,11 +1758,15 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 		 */
 		public function plugin_action_links( array $links ): array {
 
+			if ( ! $this->has_page_slug() ) {
+				return $links;
+			}
+
 			$link_text = $this->get_localized_string( 'settings_link_text' );
 
-			$class = sprintf( 'storepress-%s-settings', $this->get_plugin_slug() );
+			$class = sprintf( 'storepress-%s-settings', $this->get_current_page_slug() );
 
-			$action_links = sprintf( '<a href="%1$s" aria-label="%2$s">%2$s</a>', esc_url( $this->get_settings_uri() ), esc_html( $link_text ) );
+			$action_links = sprintf( '<a href="%1$s" aria-label="%2$s">%2$s</a>', esc_url( $this->get_current_page_uri() ), esc_html( $link_text ) );
 
 			$links[ $class ] = $action_links;
 
@@ -1441,10 +1785,6 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 		 * @since 1.0.0
 		 */
 		public function register_admin_scripts(): void {
-			if ( ! $this->is_admin_page() ) {
-				return;
-			}
-
 			$this->register_package_scripts( 'settings', $this->localize_strings() );
 		}
 
@@ -1458,139 +1798,54 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractSettings' ) ) {
 		public function enqueue_scripts(): void {
 			$this->enqueue_package_scripts( 'settings' );
 
-			if ( $this->has_field_type( 'wc-enhanced-select' ) ) {
+			if ( $this->has_field_type( 'wc-enhanced-select' ) || $this->has_field_type( 'select2' ) || $this->has_field_type( 'select-woo' ) ) {
 				wp_enqueue_style( 'woocommerce_admin_styles' );
 				wp_enqueue_script( 'wc-enhanced-select' );
 			}
 		}
 
-		// =========================================================================
-		// REST API Methods
-		// =========================================================================
-
 		/**
-		 * Get REST API namespace. Return false to disable REST API.
+		 * Add Readonly fields in REST Api response.
 		 *
-		 * @return string|bool
+		 * @param array<array-key, mixed>|null                              $response    Default response.
+		 * @param string                                                    $settings_id Settings ID.
+		 * @param array{option_name: string, schema: array{default: mixed}} $args        Additional arguments.
 		 *
-		 * @since 1.0.0
+		 * @return array<array-key, mixed>|null
 		 */
-		public function show_in_rest() {
-			return sprintf( '%s/%s', $this->get_page_slug(), $this->rest_api_version() );
-		}
+		final public function add_readonly_fields_in_rest( ?array $response, string $settings_id, array $args ): ?array {
+			if ( $settings_id === $this->settings_id() ) {
 
-		/**
-		 * Get REST API version prefix. Default 'v1'.
-		 *
-		 * @return string
-		 *
-		 * @since 1.0.0
-		 */
-		public function rest_api_version(): string {
-			return 'v1';
-		}
+				$readonly_fields = $this->get_readonly_fields_for_rest();
 
-		/**
-		 * Get REST API base path. Default 'settings'.
-		 *
-		 * @return string
-		 *
-		 * @since 1.0.0
-		 */
-		public function rest_api_base(): string {
-			return 'settings';
-		}
+				/**
+				 * Option Values.
+				 *
+				 * @var array<array-key, mixed> $values
+				 */
+				$values = get_option( $args['option_name'], $args['schema']['default'] );
 
-		/**
-		 * Get WordPress Core Data entity kind for wp.data registration.
-		 *
-		 * @return string
-		 *
-		 * @since 1.0.0
-		 */
-		public function core_data_entity_kind(): string {
-			return $this->is_submenu() ? $this->show_in_rest() : $this->get_menu_slug();
-		}
+				foreach ( $readonly_fields as $field_id => $field ) {
+					$values[ $field_id ] = $field->get_value();
+				}
 
-		/**
-		 * Get WordPress Core Data entity name for wp.data registration.
-		 *
-		 * @return string
-		 *
-		 * @since 1.0.0
-		 */
-		public function core_data_entity_name(): string {
-			return $this->is_submenu() ? $this->rest_api_base() : $this->get_page_slug();
-		}
-
-		/**
-		 * Get required capability for REST API GET requests.
-		 *
-		 * @return string
-		 *
-		 * @since 1.0.0
-		 */
-		public function rest_get_capability(): string {
-			return $this->get_capability();
-		}
-
-		/**
-		 * Callback for 'rest_api_init'. Registers REST API routes.
-		 *
-		 * @return void
-		 *
-		 * @since 1.0.0
-		 */
-		public function rest_api_init(): void {
-			$this->get_factory()->create_rest_api( $this )->register_routes();
-		}
-
-		/**
-		 * Register settings entity with WordPress Core Data API (wp.data).
-		 *
-		 * @return void
-		 *
-		 * @since 1.0.0
-		 */
-		public function rest_api_entity(): void {
-
-			if ( $this->is_empty_string( $this->show_in_rest() ) ) {
-				return;
+				return $values;
 			}
 
-			wp_add_inline_script(
-				'wp-data',
-				sprintf(
-					'wp.domReady(function(){
-							wp.data.dispatch( "core" ).addEntities( [{
-								name: "%s",
-								kind: "%s",
-								baseURL: "%s",
-								label: "%s"
-							}] );
-							});',
-					$this->core_data_entity_name(),
-					$this->core_data_entity_kind(),
-					sprintf( '/%s/%s', $this->show_in_rest(), $this->rest_api_base() ),
-					$this->get_page_title()
-				)
-			);
+			return $response;
 		}
 
 		/**
-		 * Register REST API and wp.data entity hooks.
+		 * Register API.
 		 *
 		 * @return void
 		 *
 		 * @since 1.0.0
 		 */
-		final public function register_rest_api(): void {
-
-			// Register REST API routes.
-			add_action( 'rest_api_init', array( $this, 'rest_api_init' ) );
-
-			// Register WordPress Data API entity.
-			add_action( 'admin_enqueue_scripts', array( $this, 'rest_api_entity' ) );
+		final public function register_api(): void {
+			add_action( 'admin_init', array( $this, 'register_settings' ) );
+			add_action( 'rest_api_init', array( $this, 'register_settings' ) );
+			add_filter( 'rest_pre_get_setting', array( $this, 'add_readonly_fields_in_rest' ), 10, 3 );
 		}
 	}
 }

@@ -7,31 +7,25 @@
  * @version    2.0.9
  */
 
+declare( strict_types=1 );
+
 namespace StorePress\VariationDuplicator\Features;
 
 use StorePress\AdminUtils\Traits\SingletonTrait;
-use StorePress\VariationDuplicator\Traits\UtilityHelperTrait;
+use StorePress\VariationDuplicator\Traits\PluginUtilityTrait;
 
 defined( 'ABSPATH' ) || die( 'Keep Silent' );
 
 /**
  * Backend Class.
  *
- * Handles admin-side asset enqueueing for the Variation Duplicator plugin.
- *
- * @name    Backend
- * @package StorePress/VariationDuplicator
- * @since   1.0.0
- *
- * @phpstan-use SingletonTrait<Backend>
- *
- * @example
- * // Retrieve the singleton instance.
- * $backend = Backend::instance();
+ * @name  Backend
+ * @since 1.0.0
+ * @phpstan-consistent-constructor
  */
 class Backend {
 	use SingletonTrait;
-	use UtilityHelperTrait;
+	use PluginUtilityTrait;
 
 	// =====================================================================
 	// Service Lifecycle Methods
@@ -42,7 +36,7 @@ class Backend {
 	 *
 	 * @since 1.0.0
 	 */
-	public function __construct() {
+	protected function __construct() {
 		$this->hooks();
 		$this->init();
 
@@ -69,7 +63,7 @@ class Backend {
 	 */
 	public function hooks(): void {
 		// Enqueue admin scripts and styles on the product edit screen.
-		add_action( 'admin_enqueue_scripts', array( $this, 'admin_enqueue_scripts' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'handle_enqueue_scripts' ) );
 	}
 
 	/**
@@ -101,7 +95,7 @@ class Backend {
 	 * // To call manually in tests:
 	 * $backend->admin_enqueue_scripts();
 	 */
-	public function admin_enqueue_scripts(): void {
+	public function handle_enqueue_scripts(): void {
 		$screen    = get_current_screen();
 		$screen_id = $screen->id ?? '';
 
@@ -113,7 +107,8 @@ class Backend {
 		$admin_script_src_url    = $this->build_url() . '/variation-duplicator-for-woocommerce.js';
 		$admin_css_src_url       = $this->build_url() . '/variation-duplicator-for-woocommerce.css';
 		$admin_script_asset_file = $this->build_path() . '/variation-duplicator-for-woocommerce.asset.php';
-		$admin_script_asset      = include $admin_script_asset_file;
+
+		$admin_script_asset = $this->get_script_asset( $admin_script_asset_file );
 
 		wp_enqueue_style( 'variation-duplicator-for-woocommerce', $admin_css_src_url, array(), $admin_script_asset['version'] );
 

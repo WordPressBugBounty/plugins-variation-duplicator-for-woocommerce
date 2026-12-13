@@ -10,7 +10,7 @@ The library's cornerstone is its powerful settings framework, which allows devel
 
 ### Field Types
 
-It supports a rich set of field types including `text`, `unit`, `textarea`, `checkbox`, `toggle`,`radio`, `select`, `color`, `number`, and more advanced fields like `toggle` switches and `group` fields.
+It supports a rich set of field types including `text`, `unit`, `textarea`, `checkbox`, `toggle`,`radio`, `select`, `color`, `number`, and more advanced fields like `toggle` switches field.
 
 ### Structure
 
@@ -77,7 +77,7 @@ composer require storepress/admin-utils
 
 ## Usage
 
-### Plugin entry file `plugin-example.php`
+### Plugin entry file `storepress-example-plugin.php`
 
 ```php
 <?php
@@ -87,10 +87,12 @@ composer require storepress/admin-utils
   Description: Example Plugin.
   Author: Emran Ahmed
   Version: 1.0.0
-  Tested up to: 6.3
+  Tested up to: 6.4
   Author URI: https://storepress.com/emran/
   Update URI: https://update.example.com/
   */
+  
+  declare(strict_types=1);
   
   defined( 'ABSPATH' ) || die( 'Keep Silent' );
   
@@ -108,7 +110,7 @@ composer require storepress/admin-utils
    *
    * @return Plugin|PluginPro
    */
-  function plugin_example() {
+  function example_plugin(): Plugin {
   
     if ( function_exists( 'plugin_example_pro') ){
       return plugin_example_pro();
@@ -117,18 +119,21 @@ composer require storepress/admin-utils
     return Plugin::instance();
   }
   
-  add_action( 'plugins_loaded', 'plugin_example' );
+  add_action( 'plugins_loaded', 'example_plugin' );
 ```
 
 ### Sample `includes/functions.php` file
 
 ```php
 <?php
+
+	declare( strict_types=1 );
+	
 	namespace StorePress\Example;
 	
-	use StorePress\Example\Containers\Container;
-	
 	defined( 'ABSPATH' ) || die( 'Keep Silent' );
+		
+	use StorePress\Example\Containers\Container;
 	
 	function get_container(): Container {
 		return Container::instance();
@@ -139,15 +144,16 @@ composer require storepress/admin-utils
 	}
 	
 	function get_pro_plugin_file(): string {
-		
-		if( defined( 'EXAMPLE_PLUGIN_PRO_FILE' ) ) {
-			return constant( 'EXAMPLE_PLUGIN_PRO_FILE' );
-		}
-		
-		return 'example-plugin-pro/example-plugin-pro.php';
+	
+      $pro_file = 'example-plugin-pro/example-plugin-pro.php';
+      
+      if ( defined( 'EXAMPLE_PLUGIN_PRO_FILE' ) ) {
+        $constant_file = constant( 'EXAMPLE_PLUGIN_PRO_FILE' );
+        return is_string( $constant_file ) ? $constant_file : $pro_file;
+      }
+      
+      return $pro_file;
 	}
-
-
 ```
 
 ### Sample `includes/Plugin.php` class file
@@ -187,19 +193,6 @@ composer require storepress/admin-utils
 	class Plugin {
 
 		// =====================================================================
-		// Properties
-		// =====================================================================
-
-		/**
-		 * Plugin file path.
-		 *
-		 * Stores the absolute path to the main plugin file.
-		 *
-		 * @var string
-		 */
-		protected string $plugin_file;
-
-		// =====================================================================
 		// Singleton Instance
 		// =====================================================================
 
@@ -208,7 +201,6 @@ composer require storepress/admin-utils
 		 *
 		 * The instance will be created if it does not exist yet.
 		 *
-		 * @param string $plugin_file The absolute path to the main plugin file.
 		 *
 		 * @return self The singleton instance.
 		 *
@@ -216,17 +208,23 @@ composer require storepress/admin-utils
 		 *
 		 * @example
 		 * // Get or create the singleton instance.
-		 * $init = Init::instance( __FILE__ );
+		 * $init = Plugin::instance();
 		 *
 		 * @example
 		 * // Access from global function.
-		 * function plugin_b(): Init {
-		 *     return Init::instance( __FILE__ );
+		 * function plugin_a(): Plugin {
+		 *     return Plugin::instance();
 		 * }
 		 */
 		public static function instance(): self {
-			static $instance = null;
-			return $instance ??= new self();
+        /** @var array<string, static> $instances */
+        static $instances = array();
+    
+        if ( ! isset( $instances[ static::class ] ) ) {
+          $instances[ static::class ] = new static();
+        }
+    
+        return $instances[ static::class ];
 		}
 
 		// =====================================================================
@@ -263,21 +261,20 @@ composer require storepress/admin-utils
 		 *
 		 * @since 1.0.0
 		 *
-		 * @see Init::get_plugin_file() Gets the plugin file path.
 		 *
 		 * @example
 		 * // Files loaded:
+ 		 * // - includes/functions.php
 		 * // - vendor/autoload_packages.php (if exists)
-		 * // - includes/functions.php
 		 */
 		public function includes(): void {
-			$vendor_path = untrailingslashit( plugin_dir_path( $this->get_plugin_file() ) ) . '/vendor';
-
-			if ( file_exists( $vendor_path . '/autoload_packages.php' ) ) {
-				require_once $vendor_path . '/autoload_packages.php';
-			}
-
-			require_once __DIR__ . '/functions.php';
+        require_once untrailingslashit( plugin_dir_path( __DIR__ ) ) . '/includes/functions.php';
+        
+        $vendor_path = untrailingslashit( plugin_dir_path( __DIR__ ) ) . '/vendor';
+        
+        if ( file_exists( $vendor_path . '/autoload_packages.php' ) ) {
+            require_once $vendor_path . '/autoload_packages.php';
+        }
 		}
 
 		// =====================================================================
@@ -313,7 +310,7 @@ composer require storepress/admin-utils
 		 * // Returns: plugin-b/plugin-b.php
 		 */
 		public function get_plugin_file(): string {
-			return constant( 'EXAMPLE_PLUGIN_FILE' );
+			return get_plugin_file();
 		}
 
 		// =====================================================================
@@ -346,10 +343,10 @@ composer require storepress/admin-utils
 		
 		public function get_service_providers(): array {
 			return array(
-				UpdaterServiceProvider::class=>UpdaterServiceProvider::class,
-				DeactivationServiceProvider::class=>DeactivationServiceProvider::class,
-				SettingsServiceProvider::class=>SettingsServiceProvider::class,
-				ProCompatibilityServiceProvider::class=>ProCompatibilityServiceProvider::class
+				UpdaterServiceProvider::class => UpdaterServiceProvider::class,
+				DeactivationServiceProvider::class => DeactivationServiceProvider::class,
+				SettingsServiceProvider::class => SettingsServiceProvider::class,
+				ProCompatibilityServiceProvider::class => ProCompatibilityServiceProvider::class
 			);
 		}
 
@@ -366,38 +363,17 @@ composer require storepress/admin-utils
 	
 	declare( strict_types=1 );
 	
-	namespace StorePress\Example\ServiceProviders;
-	
-	use StorePress\AdminUtils\Traits\SingletonTrait;
+	namespace StorePress\Example\Integrations;
 	
 	defined( 'ABSPATH' ) || die( 'Keep Silent' );
 	
-	class ServiceProviders {
+	use StorePress\AdminUtils\Traits\SingletonTrait;
+	use StorePress\AdminUtils\ServiceProviders\ServiceProviderLoader;
+	
+	/** @phpstan-consistent-constructor */
+	class ServiceProviders extends ServiceProviderLoader {
 		
 		use SingletonTrait;
-		
-		protected $service_providers = array();
-		
-		public function __construct( $service_providers ) {
-			$this->service_providers = $service_providers;
-		    $this->init();
-		}
-		
-		public function get_providers(): array {
-			return $this->service_providers;
-		}
-		
-		private function init(): void {
-			$providers = $this->get_providers();
-			
-			
-			foreach ( $providers as $provider ) {
-				$provider::instance();
-				$provider::instance()->register();
-				$provider::instance()->boot();
-			}
-			
-		}
 	}
 ```
 
@@ -406,6 +382,8 @@ composer require storepress/admin-utils
 ```php
 <?php
 	
+	declare( strict_types=1 );
+		
 	namespace StorePress\Example\Integrations;
 	
 	defined( 'ABSPATH' ) || die( 'Keep Silent' );
@@ -435,6 +413,7 @@ composer require storepress/admin-utils
 				'settings_updated_message_text'   => 'Settings Saved',
 				'settings_deleted_message_text'   => 'Settings Reset',
 				'settings_tab_not_available_text' => 'Settings Tab is not available.',
+				'method_called_before_init'       => 'This method should not be called before init.',
 			);
 		}
 		
@@ -498,6 +477,8 @@ composer require storepress/admin-utils
 ```php
 <?php
 	
+	declare( strict_types=1 );
+		
 	namespace StorePress\Example\Services;
 	
 	defined( 'ABSPATH' ) || die( 'Keep Silent' );
@@ -509,6 +490,8 @@ composer require storepress/admin-utils
 	 * Admin Menu Class.
 	 *
 	 * @name Settings
+   * 
+   * @phpstan-consistent-constructor
 	 */
 	
 	class Settings extends AdminPage {
@@ -563,6 +546,8 @@ composer require storepress/admin-utils
 					// 'html_datalist' => array('yes','no'),
 					// 'show_in_rest'    => array( 'name' => 'custom_rest_id' ),
 					// 'class'       => array( 'large-text', 'code', 'custom-class' )
+					// 'mask'       => true  // Mask filed value.
+					// 'constant'   => 'PLUGIN_CUSTOM_KEY' // Pull and deliver data from PHP constant value, does not save in db.
 				),
 				
 				
@@ -576,167 +561,7 @@ composer require storepress/admin-utils
 					'add_tag'    => array('NEW', '#d63639'),
 					// 'options'=>array('key'=> 'value','key2'=> 'value2')
 				),
-				
-				
-				array(
-					'condition'=>array('selector'=>$this->get_field_selector('grps')),
-					'id'          => 'input_group',
-					'type'        => 'group',
-					// 'show_in_rest'        => false,
-					'title'       => 'Input text 01 general',
-					'description' => 'Input desc of 01',
-					'tooltip'      => 'Input Group Help Tooltip',
-					'fields'      => array(
-						
-						array(
-							'id'          => 'inputaxxx',
-							'type'        => 'text',
-							'title'       => 'Single Toggle',
-							'placeholder' => 'Abcd',
-							'default'     => 'yes',
-							'html_datalist'=>array('yes','no'),
-							'class'=>array('large-text'),
-							'tooltip'      => 'Textarea Help tooltip',
-							'required'    => true,
-						),
-						
-						array(
-							'id'          => 'field-color',
-							'type'        => 'color',
-							'title'       => 'Input Type Color',
-							'description' => 'Input Type Color',
-							'placeholder' => 'Placeholder',
-							'default'     => '#ffccff',
-							'html_datalist'=>array('#dddddd','#eeeeee'),
-							'tooltip'      => 'Textarea Help tooltip',
-							'required'    => true,
-							// 'required'    => true,
-							//'class'       => array( 'large-text', 'code', 'custom-class' )
-						),
-						
-						array(
-							'id'          => 'inputakk',
-							'type'        => 'unit',
-							'title'       => 'Single Unit',
-							'placeholder' => '',
-							'default'     => '20px',
-							'units'=>     array('%','px'),
-							'tooltip'      => 'Textarea Help tooltip',
-							'required'    => true,
-						),
-						
-						array(
-							'id'          => 'inputas',
-							'type'        => 'toggle',
-							'title'       => 'Single Toggle',
-							'placeholder' => 'Abcd',
-							'default'     => 'no',
-							'tooltip'      => 'Textarea Help tooltip',
-							'required'    => true,
-							//'options'=>array('X', 'Y', 'Z'),
-						),
-						array(
-							'id'          => 'input2',
-							'type'        => 'checkbox',
-							'title'       => 'Single Checkbox',
-							'placeholder' => 'Abcd',
-							'default'     => 'yes',
-							'tooltip'      => 'Textarea Help tooltip',
-							'required'    => true,
-						),
-						array(
-							//'show_in_rest'    => false,
-							'condition'=>array('selector'=>$this->get_group_field_selector('input_group','inputas')),
-							'id'                => 'input5',
-							'type'              => 'number',
-							'title'             => 'Width WW',
-							'description'       => 'Input desc of 01',
-							'placeholder'       => 'Abcd',
-							'default'           => '100',
-							'suffix'            => 'x',
-							'sanitize_callback' => 'absint',
-							'html_attributes'   => array( 'min' => 10 ),
-							'tooltip'      => 'Textarea Help tooltip',
-							'required'    => true,
-						),
-						array(
-							//'show_in_rest'    => false,
-							'id'              => 'input45',
-							'type'            => 'textarea',
-							'title'           => 'Width',
-							'description'     => 'Input desc of 01',
-							'placeholder'     => 'Abcd',
-							'default'         => '100',
-							'suffix'          => 'x',
-							'html_attributes' => array( 'min' => 10 ),
-							'tooltip'      => 'Textarea Help tooltip',
-							'required'    => true,
-						),
-						
-						
-						array(
-							'id'              => 'inputse2xx',
-							'type'            => 'select',
-							'title'           => 'Int value',
-							'description'     => 'Input desc of 01<code>rxxx</code>',
-							// 'default'     => array( 'home3', 'home1' ),
-							// 'multiple'    => true,
-							'default'         => '2',
-							'class'=>array('x', 'y'),
-							'tooltip'      => 'Textarea Help tooltip',
-							'required'    => true,
-							'html_attributes' => array( 'data-demo' => true ),
-							'options'         => array(
-								'1' => 'Home One',
-								'2' => 'Home Two',
-								'3' => 'Home three',
-							)
-						),
-						
-						array(
-							'id'          => 'input_wi',
-							'type'        => 'radio',
-							'title'       => 'Width X',
-							'placeholder' => 'Abcd',
-							'default'     => 'y',
-							'options'     => array(
-								'x' => 'Home X',
-								'y' => 'Home Y',
-								'z' => 'Home Z',
-							),
-							'tooltip'      => 'Textarea Help tooltip',
-							'required'    => true,
-						),
-						array(
-							'id'      => 'input_wx',
-							'type'    => 'checkbox',
-							'title'   => 'Multi Checkbox',
-							'default' => array( 'y', 'z' ),
-							'options' => array(
-								'x' => 'Home X',
-								'y' => 'Home Y',
-								'z' => 'Home Z',
-							),
-							'tooltip'      => 'Textarea Help tooltip',
-							'required'    => true,
-						),
-						
-						array(
-							'id'      => 'input_wewdsf',
-							'type'    => 'toggle',
-							'title'   => 'Multi Toggle Checkbox',
-							'default' => array( 'y', 'z' ),
-							'options' => array(
-								'x' => 'Home X',
-								'y' => 'Home Y',
-								'z' => 'Home Z',
-							),
-							'tooltip'      => 'Textarea Help tooltip',
-							'required'    => true,
-						),
-					),
-				),
-				
+
 				////////////
 				array(
 					'id'           => 'field-password',
@@ -748,7 +573,7 @@ composer require storepress/admin-utils
 					//'suffix'       => 'px',
 					'required'     => true,
 					'tooltip'      => 'Password Help tooltip',
-					'condition'=>array('selector'=>$this->get_field_selector('field-textarea')),
+					'condition'    => array('selector'=>$this->get_field_selector('field-textarea')),
 					
 					//'show_in_rest' => array( 'name' => 'custom_rest_id' ),
 					//'class'       => array( 'large-text', 'code', 'custom-class' )
@@ -1089,7 +914,7 @@ composer require storepress/admin-utils
 	}
 ```
 
-### `SettingsServiceProvider` class example.
+### `SettingsServiceProvider` class example
 
 ```php
 <?php
@@ -1105,6 +930,7 @@ composer require storepress/admin-utils
 	use StorePress\Example\Containers\Container;
 	use StorePress\Example\Services\Settings;
 	
+	/** @phpstan-consistent-constructor */
 	class SettingsServiceProvider extends AbstractServiceProvider {
 		
 		use SingletonTrait;
@@ -1131,9 +957,7 @@ composer require storepress/admin-utils
 
 ### Settings REST API
 
-- URL will be: `/wp-json/<get_page_slug>/<rest_api_version>/<rest_api_base>`
-- Default IS: `/wp-json/<get_page_slug>/<rest_api_version>/<rest_api_base>`
-- Example: `/wp-json/plugin-example/v1/settings`
+- Example: `/wp-json/wp/v2/settings`
 
 ### WordPress Data Store Usages example
 
@@ -1141,41 +965,78 @@ composer require storepress/admin-utils
 import { select } from '@wordpress/data';
 
 // For a single record (no ID needed if your endpoint returns one object)
-const settings = select( 'core' ).getEntityRecord( '<get_menu_slug>', '<get_page_slug>' );
-const settings = wp.data.select( 'core' ).getEntityRecord( '<get_menu_slug>', '<get_page_slug>' );
+const settings = select( 'core' ).getEntityRecord( 'root', 'site' );
+const settings = wp.data.select( 'core' ).getEntityRecord( 'root', 'site' );
+
+wp.data.resolveSelect( 'core' ).getEntityRecord( 'root', 'site' ).then( function ( s ) {
+  console.log( s[ 'my-plugin-settings' ] );
+} );
 
 // Or use the resolver hook in a component
 import { useEntityRecord } from '@wordpress/core-data';
 
 function MyComponent() {
-  const { record, isResolving } = useEntityRecord( 'storepress', '<get_page_slug>' );
+  const { record: { 'my-plugin-settings': settings } = {}, hasResolved, isResolving } = useEntityRecord( 'root', 'site' );
 
   if ( isResolving ) return <p>Loading...</p>;
 
-  return <div>{ record?.['field-text'] }</div>;
+  return <div>{ settings?.['field-text'] }</div>;
 }
 ```
 
-NOTE: If menu_slug return as sub-menu like:
-
-```php
-public function get_menu_slug(): string {
-		return 'edit.php?post_type=wporg_product';
-}
-```
-
-It will create like:
+- Sample Update Settings by REST
 
 ```js
-select( 'core' ).getEntityRecord( '<show_in_rest>', '<rest_api_base>' );
-select( 'core' ).getEntityRecord( '<get_page_slug>/<rest_api_version>', '<rest_api_base>' );
+// Schema
+wp.apiFetch( { path: '/wp/v2/settings', method: 'OPTIONS' } ).then( function ( r ) {
+  console.log( r.schema.properties['my-plugin-settings'] );
+} );
+
+// Get
+wp.apiFetch( { path: '/wp/v2/settings' } ).then( function ( s ) {
+  console.log( s['my-plugin-settings'] );
+} );
+
+// Update
+wp.apiFetch( { path: '/wp/v2/settings' } ).then( function ( s ) {
+	const updated = Object.assign( {}, s['my-plugin-settings'], { 'advanced-multiple-select': ['0', '5'] } );
+
+	return wp.apiFetch( {
+		path: '/wp/v2/settings',
+		method: 'POST',
+		data: { 'my-plugin-settings': updated }
+	} );
+} ).then( function ( r ) {
+	console.log( r['my-plugin-settings'] );
+} ).catch( function ( e ) {
+	console.error( e.message, e.data && e.data.params );
+} );
+
+// Remove an item
+wp.apiFetch( { path: '/wp/v2/settings' } ).then( function ( s ) {
+  var next = Object.assign( {}, s['my-plugin-settings'] );
+  delete next.api_key;
+
+  return wp.apiFetch( {
+    path: '/wp/v2/settings',
+    method: 'POST',
+    data: { 'my-plugin-settings': next }
+  } );
+} ).then( function ( r ) {
+  console.log( r['my-plugin-settings'] );
+} );
+
+// Remove All
+wp.apiFetch( {
+  path: '/wp/v2/settings',
+  method: 'POST',
+  data: { 'my-plugin-settings': null }
+} ).then( function ( r ) {
+  console.log( r['my-plugin-settings'] );  // the registered default
+} );
 ```
 
-NOTE: You can override methods `show_in_rest()`, `rest_api_base()`, `get_menu_slug()`, `get_page_slug()` from `Settings` class or in `AdminPage` class.
-
-
 - See: [@wordpress/core-data](https://developer.wordpress.org/block-editor/reference-guides/packages/packages-core-data/)
-
 
 ### Settings Section data structure
 
@@ -1192,54 +1053,51 @@ array(
 
 ```php
 <?php
-
-array(
-    'id'          => 'input3', // Field ID.
-    'type'        => 'text', // text, unit, password, toggle, code, small-text, tiny-text, large-text, textarea, email, url, number, color, select, wc-enhanced-select, radio, checkbox
-    'title'       => 'Input Label',
-    
-    // Optional.
-    'full_width' => true, // To make field full width. Just remove this key if do not want to use.
-    
-    'add_tag' => "PRO", // Add TAG
-    'add_tag' => array("PRO", 'BACKGROUND COLOR HEX CODE'), // Add PRO Label
-    'add_tag' => array("BETA", 'BACKGROUND COLOR HEX CODE', 'TEXT COLOR HEX CODE'), // Add PRO Label
-    
-    'description' => 'Input field description',
-    
-    'default'       => 'Hello World', //  default value can be string or array
-    'default'       => array('x','y'), //  default value can be string or array
-    
-    'placeholder' => '' // Placeholder
-    'suffix'      => '' // Field suffix.
-    'html_attributes' => array('min' => 10) // Custom html attributes.
-    'html_datalist'   => array('value 1', 'value 2') // HTML Datalist for suggestion.
-    'required'    => true, // If field is required and cannot be empty.
-    'private'     => true, // Private field does not delete from db during reset all action trigger.
-    'multiple'    => true, // for select box 
-    'class'       => array( 'large-text', 'code', 'custom-class' ),
-    'tooltip'     => 'Textarea Help tooltip',
-    'condition'   => array( 'selector'=>$this->get_field_selector('input2') ), // Conditional field, show or hide based on other input value.
-    'condition'   => array( 'selector'=>$this->get_field_selector('input2'), 'value'=>'hello' ),
-    'units'       => array('px', '%', 'em', 'rem'), // For unit type
-
-    'sanitize_callback'=>'absint', // Use custom sanitize function. Default is: sanitize_text_field.
-    'show_in_rest'    => true, // Hide from rest api field. Default is: true
-    'show_in_rest'    => 'custom_rest_id', // Change field id on rest api.
-    'show_in_rest'    => array( 'name'=>'custom_rest_id' ), // Change field id on rest api.
-    'show_in_rest'    => array( 'name'=>'custom_rest_id', 'schema'=>array() ), // Add input schema for REST Api. See: https://developer.wordpress.org/rest-api/extending-the-rest-api/schema/
-    // Options array for select, radio and checkbox [key=>value]
-    // If checkbox have no options or value, default will be yes|no
-    'options' => array(
-        'x' => 'Home X',
-        'y' => 'Home Y',
-        'z' => 'Home Z',
-        'new'   => array(
-            'label' => 'New',
-            'description' => 'New Item',
-        ),
-    )
-),
+  
+  array(
+      'id'          => 'input3', // Field ID.
+      'type'        => 'text', // text, unit, password, toggle, code, small-text, tiny-text, large-text, textarea, email, url, number, color, select, wc-enhanced-select, radio, checkbox
+      'title'       => 'Input Label',
+      
+      // Optional.
+      'full_width' => true, // To make field full width. Just remove this key if do not want to use.
+      
+      'add_tag' => "PRO", // Add TAG
+      'add_tag' => array("PRO", 'BACKGROUND COLOR HEX CODE'), // Add PRO Label
+      'add_tag' => array("BETA", 'BACKGROUND COLOR HEX CODE', 'TEXT COLOR HEX CODE'), // Add PRO Label
+      
+      'description' => 'Input field description',
+      
+      'default'       => 'Hello World', //  default value can be string or array
+      'default'       => array('x','y'), //  default value can be string or array
+      
+      'placeholder' => '' // Placeholder
+      'suffix'      => '' // Field suffix.
+      'html_attributes' => array('min' => 10) // Custom HTML attributes.
+      'html_datalist'   => array('value 1', 'value 2') // HTML Datalist for suggestion.
+      'required'    => true, // If field is required and cannot be empty.
+      'private'     => true, // Private field does not delete from db during reset all action trigger.
+      'multiple'    => true, // for select box 
+      'class'       => array( 'large-text', 'code', 'custom-class' ),
+      'tooltip'     => 'Textarea Help tooltip',
+      'condition'   => array( 'selector'=>$this->get_field_selector('input2') ), // Conditional field, show or hide based on other input value.
+      'condition'   => array( 'selector'=>$this->get_field_selector('input2'), 'value'=>'hello' ),
+      'units'       => array('px', '%', 'em', 'rem'), // For unit type
+  
+      'sanitize_callback'=>'absint', // Use custom sanitize function. Default is: sanitize_text_field.
+      'show_in_rest'    => true, // Hide from rest api field. Default is: true
+      // Options array for select, radio and checkbox [key=>value]
+      // If checkbox have no options or value, default will be yes|no
+      'options' => array(
+          'x' => 'Home X',
+          'y' => 'Home Y',
+          'z' => 'Home Z',
+          'new'   => array(
+              'label' => 'New',
+              'description' => 'New Item',
+          ),
+      )
+  ),
 ```
 
 ### `AbstractProPluginInCompatibility`  class usages example
@@ -1248,6 +1106,8 @@ array(
 
 ```php
 <?php
+
+	declare( strict_types=1 );
 	
 	namespace StorePress\Example\Integrations;
 	
@@ -1257,6 +1117,7 @@ array(
 	use StorePress\AdminUtils\Traits\SingletonTrait;
 	use function StorePress\Example\get_pro_plugin_file;
 	
+	/** @phpstan-consistent-constructor */
 	class ProPluginInCompatibility extends AbstractProPluginInCompatibility {
 		
 		use SingletonTrait;
@@ -1282,6 +1143,8 @@ array(
 
 - You must add `Update URI:` on plugin file header to perform update.
 
+- It's highly RECOMMENDED to use `https` protocol for `Update URI:` server.
+
 ```php
 <?php
 /**
@@ -1293,7 +1156,8 @@ array(
 
 ```php
 <?php
-<?php
+
+	declare( strict_types=1 );	
 	
 	namespace StorePress\Example\Integrations;
 	
@@ -1303,11 +1167,12 @@ array(
 	use StorePress\AdminUtils\Traits\SingletonTrait;
 	use function StorePress\Example\get_container;
 	
-	
 	/**
 	 * Updater Class.
 	 *
 	 * @name Updater
+   * 
+   * @phpstan-consistent-constructor
 	 */
 	
 	class Updater extends AbstractUpdater {
@@ -1324,7 +1189,7 @@ array(
 		}
 		
 		public function update_server_path(): string {
-			return '/storepress-admin-utils/wp-json/plugin-updater/v1/check-update';
+			return '/wp-json/plugin-updater/v1/check-update';
 		}
 		
 		public function localize_strings(): array {
@@ -1355,7 +1220,7 @@ array(
 		// If you need to send additional arguments to update server.
 		// Check get_request_args() method.
 		public function additional_request_args(): array {
-			return array( 'host'=> $this->get_client_hostname() );
+			return array( 'custom_args'=> 'args_value' );
 		}
 	}
 ```
@@ -1364,6 +1229,8 @@ array(
 
 ```php
 <?php
+
+	declare( strict_types=1 );
 	
 	namespace StorePress\Example\Integrations;
 	
@@ -1377,6 +1244,8 @@ array(
 	 * Changelog Dialog Class.
 	 *
 	 * @name DeactivationFeedback
+   * 
+   * @phpstan-consistent-constructor
 	 */
 	
 	class DeactivationFeedback extends AbstractDeactivationFeedback {
@@ -1534,10 +1403,98 @@ array(
 	 *
 	 *
 	 * @name Container
+   * 
+   * @phpstan-consistent-constructor
 	 */
 	class Container extends ServiceContainer {
 		use SingletonTrait;
 	}
+```
+
+
+### Sample `Cache` class
+
+- `StorePress\AdminUtils\Abstracts\AbstractCache` is a base class for caching data in your plugin.
+- It automatically uses the **persistent object cache** (Redis, Memcached) when one is available, and transparently falls back to **versioned WordPress transients** otherwise 
+- so you write your caching logic once and it works on any host.
+- When no persistent object cache is present, `AbstractCache` stores each value alongside a **group version token** (based on `time()`). 
+- On read, it compares the stored version against the current group version — if they differ, the value is treated as a miss. 
+- Calling `flush()` regenerates the token, so every old entry is invalidated at once without per-key deletes.
+- This is why you should always go through `get()` / `set()` rather than touching transients directly — the version wrapper is what makes group invalidation work.
+
+
+```php
+<?php
+	
+	declare( strict_types=1 );
+	
+	namespace StorePress\Example\Integrations;
+	
+	use StorePress\AdminUtils\Traits\SingletonTrait;
+	use StorePress\AdminUtils\Abstracts\AbstractCache;
+	
+	defined( 'ABSPATH' ) || die( 'Keep Silent' );
+	
+	/** @phpstan-consistent-constructor */
+	class Cache extends AbstractCache {
+		
+		use SingletonTrait;
+	}
+```
+
+#### Store and retrieve data
+
+- Use `set()` to store and `get()` to read. Values can be strings or arrays.
+- `get()` returns `false` on a miss. Use `has()` / `is_empty()` to branch cleanly
+
+
+```php
+$cache = Cache::instance();
+
+// Store for 1 hour.
+$cache->set( 'api_response', $data, HOUR_IN_SECONDS );
+
+// Retrieve.
+$data = $cache->get( 'api_response' );
+
+
+
+$value = $cache->get( 'api_response' );
+
+if ( $cache->has( $value ) ) {
+	// Cache hit — use $value.
+} else {
+	// Cache miss — regenerate and store.
+	$value = my_expensive_lookup();
+	$cache->set( 'api_response', $value );
+}
+
+
+$cache->delete( 'api_response' );
+
+
+// Invalidate all cached data for this plugin.
+$cache->clear();
+
+// Same effect; flush_all() also clears the whole object cache when no group flush is supported.
+$cache->flush();
+
+
+$args = array(
+  'x' => 1,
+  'a' => 2,
+);
+
+// Generate cache key by array or object.
+$key = $cache->create_key($args);
+
+$cache->add( 'api_response_with_' . $key, $data, HOUR_IN_SECONDS );
+
+
+add_action( 'my_plugin_data_updated', function () {
+  $cache = Cache::instance();
+	$cache->flush();
+} );
 ```
 
 
@@ -1559,14 +1516,16 @@ array(
 	/**
 	 * Bootstrap the plugin.
 	 */
+	 
+	declare( strict_types=1 );
 	
 	defined( 'ABSPATH' ) || die( 'Keep Silent' );
 	
 	use StorePress\Example\PluginPro;
 	
-	define('PLUGIN_EXAMPLE_PRO_FILE', __FILE__);
+	define('EXAMPLE_PLUGIN_PRO_FILE', __FILE__);
 	
-	function plugin_example_pro() {
+	function example_plugin_pro(): PluginPro {
 		
 		// Include the main class.
 		if ( ! class_exists( PluginPro::class, false ) ) {
@@ -1593,12 +1552,7 @@ array(
 	defined( 'ABSPATH' ) || die( 'Keep Silent' );
 	
 	class PluginPro extends Plugin {
-		
-		public static function instance(): self {
-			static $instance = null;
-			return $instance ??= new self();
-		}
-
+	
 		public function includes(): void {
 			
 			parent::includes();
@@ -1619,17 +1573,12 @@ array(
 			$current_providers = parent::get_service_providers();
 			
 			$available_providers = array(
-				SettingsServiceProvider::class=>SettingsServiceProviderPro::class,
-				DeactivationServiceProviderPro::class=>DeactivationServiceProviderPro::class
+				SettingsServiceProvider::class => SettingsServiceProviderPro::class,
+				DeactivationServiceProviderPro::class => DeactivationServiceProviderPro::class
 			);
 			
 			return array_replace( $current_providers, $available_providers );
 		}
-		
-		public function get_pro_plugin_file(): string {
-			return constant( 'PLUGIN_EXAMPLE_PRO_FILE' );
-		}
-		
 	}
 ```
 
@@ -1659,11 +1608,16 @@ function updater_get_plugin( WP_REST_Request $request ) {
     
     $params = $request->get_params();
             
-    $type        = $request->get_param( 'type' ); // plugins
-    $plugin_name = $request->get_param( 'name' ); // plugin-dir/plugin-name.php
-    $license_key = $request->get_param( 'license_key' ); // plugin
-    $product_id  = $request->get_param( 'product_id' ); // plugin
-    $args        = (array) $request->get_param( 'args' ); // plugin additional arguments.
+    $source          = $request->get_param( 'source' );                  // upgrade
+    $type            = $request->get_param( 'type' );                    // plugins
+    $mode            = $request->get_param( 'mode' );                    // dev | prod
+    $plugin_name     = $request->get_param( 'name' );                    // plugin-dir/plugin-name.php
+    $plugin_slug     = $request->get_param( 'slug' );                    // plugin-dir
+    $license_key     = $request->get_param( 'license_key' );             // license key
+    $product_id      = $request->get_param( 'product_id' );              // product id
+    $domain          = $request->get_param( 'domain' );                  // example.com
+    $current_version = $request->get_param( 'current_version' );         // current_version
+    $additional_args = (array) $request->get_param( 'additional_args' ); // plugin additional arguments.
     
     
     /**
@@ -1773,7 +1727,7 @@ function store_deactivate_data( WP_REST_Request $request ) {
 ## Best Practices to write plugin based on this package
 
 1. **Use Singleton Pattern** - All services should use `SingletonTrait`
-3. **Register Before Boot** - Always register services before booting
-4. **Lazy Loading** - Services are only instantiated when resolved
-5. **Single Responsibility** - Each service handles one concern
-6. **Extend Base Classes** - Use abstract classes from AdminUtils
+2. **Register Before Boot** - Always register services before booting
+3. **Lazy Loading** - Services are only instantiated when resolved
+4. **Single Responsibility** - Each service handles one concern
+5. **Extend Base Classes** - Use abstract classes from `AdminUtils`

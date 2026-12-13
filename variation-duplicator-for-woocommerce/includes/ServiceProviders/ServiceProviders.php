@@ -13,83 +13,19 @@
 
 	namespace StorePress\VariationDuplicator\ServiceProviders;
 
-	use StorePress\AdminUtils\Traits\SingletonTrait;
-
 	defined( 'ABSPATH' ) || die( 'Keep Silent' );
 
+	use StorePress\AdminUtils\ServiceProviders\ServiceProviderLoader;
+	use StorePress\AdminUtils\Traits\SingletonTrait;
+
 	/**
-	 * Bootstraps all registered service providers.
+	 * Registers and boots all plugin service providers.
 	 *
-	 * Accepts an array of service provider class names and calls
-	 * register() then boot() on each in sequence.
+	 * @name ServiceProviders
 	 *
-	 * @name    ServiceProviders
-	 * @package StorePress/Variation_Duplicator_For_WooCommerce
-	 * @since   1.0.0
-	 *
-	 * @phpstan-use SingletonTrait<ServiceProviders>
-	 *
-	 * @example new ServiceProviders( [ BlocksServiceProvider::class, BlockSupportServiceProvider::class ] );
-	 * @example ServiceProviders::get_instance()->get_providers();
+	 * @phpstan-consistent-constructor
 	 */
-class ServiceProviders {
+class ServiceProviders extends ServiceProviderLoader {
 
 	use SingletonTrait;
-
-	/**
-	 * Registered service provider class names.
-	 *
-	 * @var array<int, class-string>
-	 */
-	protected array $service_providers = array();
-
-	// =====================================================================
-	// Service Lifecycle Methods
-	// =====================================================================
-
-	/**
-	 * Stores the provider list and immediately boots all providers via init().
-	 *
-	 * @param  array<int, class-string> $service_providers List of service provider class names.
-	 *
-	 * @since  1.0.0
-	 * @see    init()
-	 */
-	public function __construct( array $service_providers ) {
-		$this->service_providers = $service_providers;
-		$this->init();
-	}
-
-	/**
-	 * Returns all registered service provider class names.
-	 *
-	 * @since   1.0.0
-	 * @return  array<int, class-string>
-	 * @see     init()
-	 * @example ServiceProviders::instance()->get_providers(); // [ BlocksServiceProvider::class, ... ]
-	 */
-	public function get_providers(): array {
-		return $this->service_providers;
-	}
-
-	// =====================================================================
-	// Service Provider Registration Methods
-	// =====================================================================
-
-	/**
-	 * Instantiates, registers, and boots each service provider in order.
-	 *
-	 * @since  1.0.0
-	 * @return void
-	 * @see    get_providers()
-	 */
-	private function init(): void {
-		$providers = $this->get_providers();
-
-		foreach ( $providers as $provider ) {
-			$provider::instance();
-			$provider::instance()->register();
-			$provider::instance()->boot();
-		}
-	}
 }

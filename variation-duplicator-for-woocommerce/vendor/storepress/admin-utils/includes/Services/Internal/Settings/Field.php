@@ -16,7 +16,6 @@
 	namespace StorePress\AdminUtils\Services\Internal\Settings;
 
 	use StorePress\AdminUtils\Abstracts\AbstractSettings;
-	use StorePress\AdminUtils\Traits\CallerTrait;
 	use StorePress\AdminUtils\Traits\HelperMethodsTrait;
 
 	defined( 'ABSPATH' ) || die( 'Keep Silent' );
@@ -31,10 +30,6 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 	 * radio, toggle, group, and custom fields.
 	 *
 	 * @name Field
-	 *
-	 * @phpstan-use CallerTrait<AbstractSettings>
-	 *
-	 * @method AbstractSettings get_caller() Returns the parent AbstractSettings instance.
 	 *
 	 * @since   1.0.0
 	 *
@@ -86,7 +81,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 *
 		 * @since 1.0.0
 		 *
-		 * @var string[]|array<string, mixed>
+		 * @var array<array-key, mixed>
 		 */
 		private array $field;
 
@@ -120,11 +115,11 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 * Initializes a new Field object with the given settings context and field configuration.
 		 * Optionally accepts preloaded values to populate the field.
 		 *
-		 * @since 1.0.0
+		 * @param AbstractSettings        $settings Parent settings object that manages this field.
+		 * @param array<array-key, mixed> $field    Field configuration array containing id, type, title, etc.
+		 * @param array<array-key, mixed> $values   Optional. Preloaded values for the field. Default empty array.
 		 *
-		 * @param AbstractSettings     $settings Parent settings object that manages this field.
-		 * @param array<string, mixed> $field    Field configuration array containing id, type, title, etc.
-		 * @param array<string, mixed> $values   Optional. Preloaded values for the field. Default empty array.
+		 * @since   1.0.0
 		 *
 		 * @example Basic construction:
 		 *          ```php
@@ -163,15 +158,15 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 * Processes the field configuration array, populates values from database or
 		 * provided values array, and sets up REST API visibility.
 		 *
-		 * @since 1.0.0
-		 *
-		 * @param array<string, mixed> $field  Field configuration array.
-		 * @param array<string, mixed> $values Optional. Values to populate. Default empty array.
+		 * @param array<array-key, mixed> $field  Field configuration array.
+		 * @param array<array-key, mixed> $values Optional. Values to populate. Default empty array.
 		 *
 		 * @return self Returns the Field instance for method chaining.
 		 *
-		 * @see Field::populate_option_values() For database value population.
-		 * @see Field::populate_from_values() For provided value population.
+		 * @since 1.0.0
+		 *
+		 * @see   Field::populate_option_values() For database value population.
+		 * @see   Field::populate_from_values() For provided value population.
 		 *
 		 * @example
 		 *          ```php
@@ -193,9 +188,73 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 				$this->populate_from_values( $values );
 			}
 
-			$this->field['show_in_rest'] = $this->get_attribute( 'show_in_rest', true );
+			$this->field['label']             = $this->get_title();
+			$this->field['sanitize_callback'] = $this->get_sanitize_callback();
+			$this->field['show_in_rest']      = $this->get_attribute( 'show_in_rest', true );
+
+			$type      = $this->get_type();
+			$rest_type = $this->get_rest_type();
+			$format    = '';
+
+			if ( 'color' === $type ) {
+				$format = 'hex-color';
+			}
+
+			if ( 'url' === $type ) {
+				$format = 'uri';
+			}
+
+			if ( 'email' === $type ) {
+				$format = 'email';
+			}
+
+			$property = array();
+
+			$property['type'] = $rest_type;
+
+			if ( '' !== trim( $this->get_description() ) ) {
+				$property['description'] = $this->get_description();
+			}
+
+			if ( '' !== $format ) {
+				$property['format'] = $format;
+			}
+
+			if ( 'array' === $rest_type ) {
+				$property['items'] = array(
+					'type' => array( 'string', 'number' ),
+				);
+			}
+
+			if ( $this->has_attribute( 'required' ) ) {
+				$property['required'] = true;
+			}
+
+			if ( $this->has_constant_value() || $this->is_private() ) {
+				$property['readonly'] = true;
+			}
+
+			$this->field['property'] = $property;
 
 			return $this;
+		}
+
+		/**
+		 * Get schema property.
+		 *
+		 * @return array{type:string, description?:string,format?:string,required?:bool,readonly?:bool,items?:array{type:string[]}}
+		 */
+		public function get_property(): array {
+			return $this->get_attribute( 'property', array( 'type' => 'string' ) );
+		}
+
+		/**
+		 * Is Allowed in rest.
+		 *
+		 * @return bool
+		 */
+		public function is_allowed_in_rest(): bool {
+			return (bool) $this->field['show_in_rest'];
 		}
 
 		// =====================================================================
@@ -209,18 +268,18 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 * get_option() directly. For regular fields, extracts value from the
 		 * settings array.
 		 *
-		 * @since 1.0.0
-		 *
 		 * @return void
 		 *
-		 * @see Field::is_private() For checking private field status.
-		 * @see Field::get_private_name() For private option name generation.
+		 * @since 1.0.0
+		 *
+		 * @see   Field::is_private() For checking private field status.
+		 * @see   Field::get_private_name() For private option name generation.
 		 */
 		private function populate_option_values(): void {
 
 			if ( $this->is_private() ) {
 				$id    = $this->get_private_name();
-				$value = get_option( $id );
+				$value = get_option( $id, null );
 			} else {
 				$id     = $this->get_id();
 				$values = $this->get_settings()->get_options();
@@ -236,13 +295,13 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 * Used when values are passed directly (e.g., in group fields) rather
 		 * than loading from the database.
 		 *
-		 * @since 1.0.0
-		 *
-		 * @param array<string, mixed> $values Key-value pairs of field IDs to values.
+		 * @param array<array-key, mixed> $values Key-value pairs of field IDs to values.
 		 *
 		 * @return void
 		 *
-		 * @see Field::add() Called from add() when values are provided.
+		 * @since 1.0.0
+		 *
+		 * @see   Field::add() Called from add() when values are provided.
 		 */
 		private function populate_from_values( array $values ): void {
 
@@ -261,9 +320,9 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 * Returns the AbstractSettings instance that this field belongs to.
 		 * Provides access to settings-level methods like get_options(), get_field_id(), etc.
 		 *
-		 * @since 1.0.0
-		 *
 		 * @return AbstractSettings The parent settings object.
+		 *
+		 * @since 1.0.0
 		 *
 		 * @example
 		 *          ```php
@@ -281,12 +340,12 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 * Returns the settings ID used to generate form field names.
 		 * Falls back to the parent settings ID if not explicitly set.
 		 *
-		 * @since 1.0.0
-		 *
 		 * @return string The settings ID string.
 		 *
-		 * @see Field::add_settings_id() For setting custom settings ID.
-		 * @see Field::get_name() For full field name generation.
+		 * @since 1.0.0
+		 *
+		 * @see   Field::add_settings_id() For setting custom settings ID.
+		 * @see   Field::get_name() For full field name generation.
 		 *
 		 * @example
 		 *          ```php
@@ -304,13 +363,13 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 * Overrides the default settings ID, useful for group fields where
 		 * the name format differs from top-level fields.
 		 *
-		 * @since 1.0.0
-		 *
 		 * @param string $settings_id Custom settings ID string.
 		 *
 		 * @return self Returns the Field instance for method chaining.
 		 *
-		 * @see Field::get_settings_id() For retrieving the settings ID.
+		 * @since 1.0.0
+		 *
+		 * @see   Field::get_settings_id() For retrieving the settings ID.
 		 *
 		 * @example
 		 *          ```php
@@ -333,13 +392,14 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 * Sets the current value for this field. Accepts various types including
 		 * strings, arrays (for multi-select/checkbox), numbers, and booleans.
 		 *
-		 * @since 1.0.0
-		 *
-		 * @param string|string[]|numeric|bool|null $value The value to set.
+		 * @param mixed $value  The value to set. Comes from get_option() or a submitted form,
+		 *                      so it is only as narrow as those are.
 		 *
 		 * @return self Returns the Field instance for method chaining.
 		 *
-		 * @see Field::get_value() For retrieving the value.
+		 * @since 1.0.0
+		 *
+		 * @see   Field::get_value() For retrieving the value.
 		 *
 		 * @example
 		 *          ```php
@@ -348,6 +408,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 *          ```
 		 */
 		public function add_value( $value ): self {
+
 			$this->field['value'] = $value;
 
 			return $this;
@@ -359,14 +420,14 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 * Returns the field value, falling back to the provided default or
 		 * the field's configured default value if no value is set.
 		 *
+		 * @param array<array-key, mixed>|bool|float|int|string|null $default_value Optional. Default value if none set.
+		 *
+		 * @return array<array-key, mixed>|bool|float|int|string|null The field value.
+		 *
 		 * @since 1.0.0
 		 *
-		 * @param bool|string|string[]|null $default_value Optional. Default value if none set.
-		 *
-		 * @return bool|string|string[]|null The field value.
-		 *
-		 * @see Field::add_value() For setting the value.
-		 * @see Field::get_default_value() For the configured default.
+		 * @see   Field::add_value() For setting the value.
+		 * @see   Field::get_default_value() For the configured default.
 		 *
 		 * @example
 		 *          ```php
@@ -375,6 +436,21 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 *          ```
 		 */
 		public function get_value( $default_value = null ) {
+
+			if ( $this->has_constant_value() ) {
+				/**
+				 * Constant.
+				 *
+				 * @var bool|string
+				 */
+				return $this->get_constant_value( $default_value );
+			}
+
+			/**
+			 * Response value.
+			 *
+			 * @var array<array-key, mixed>|bool|float|int|string|null
+			 */
 			return $this->get_attribute( 'value', $default_value ?? $this->get_default_value() );
 		}
 
@@ -383,11 +459,11 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 *
 		 * Returns the default value specified in the field configuration array.
 		 *
+		 * @return array<array-key, mixed>|bool|float|int|string|null The default value or null.
+		 *
 		 * @since 1.0.0
 		 *
-		 * @return bool|string|numeric|array<int|string, mixed>|null The default value or null.
-		 *
-		 * @see Field::get_value() Uses this as fallback.
+		 * @see   Field::get_value() Uses this as fallback.
 		 *
 		 * @example
 		 *          ```php
@@ -395,7 +471,48 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 *          ```
 		 */
 		public function get_default_value() {
-			return $this->get_attribute( 'default' );
+			/**
+			 * Default value.
+			 *
+			 * @var array<array-key, mixed>|bool|float|int|string|null $default
+			 */
+			$default = $this->get_attribute( 'default' );
+
+			if ( null === $default && 'url' === $this->get_type() ) {
+				$default = ''; // Empty URL Type show issue for esc_url, So if user does not add default to url type, we will add empty string for url.
+			}
+
+			return $default;
+		}
+
+		/**
+		 * Is field using constant value.
+		 *
+		 * @return bool
+		 */
+		public function has_constant_value(): bool {
+			return $this->has_attribute( 'constant' ) && defined( $this->get_attribute( 'constant' ) );
+		}
+
+		/**
+		 * Get field constant value.
+		 *
+		 * @param array<array-key, mixed>|bool|float|int|string|null $default_value Default value.
+		 *
+		 * @return array<array-key, mixed>|bool|float|int|string|null
+		 */
+		public function get_constant_value( $default_value = null ) {
+			if ( $this->has_constant_value() ) {
+				$constant_value = constant( $this->get_attribute( 'constant' ) );
+
+				if ( is_scalar( $constant_value ) || is_array( $constant_value ) || is_null( $constant_value ) ) {
+					return $constant_value;
+				}
+
+				return $default_value;
+			}
+
+			return $default_value;
 		}
 
 		// =====================================================================
@@ -408,9 +525,9 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 * Returns the unique identifier for this field, used in form names,
 		 * database storage, and HTML element IDs.
 		 *
-		 * @since 1.0.0
+		 * @return string The field ID or null if not set.
 		 *
-		 * @return string|null The field ID or null if not set.
+		 * @since 1.0.0
 		 *
 		 * @example
 		 *          ```php
@@ -418,8 +535,8 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 *          // Returns: 'my_field_id'
 		 *          ```
 		 */
-		public function get_id(): ?string {
-			return $this->get_attribute( 'id' );
+		public function get_id(): string {
+			return $this->get_attribute( 'id', '' );
 		}
 
 		/**
@@ -427,9 +544,9 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 *
 		 * Returns the human-readable title displayed as the field label.
 		 *
-		 * @since 1.0.0
+		 * @return string The field title or null if not set.
 		 *
-		 * @return string|null The field title or null if not set.
+		 * @since 1.0.0
 		 *
 		 * @example
 		 *          ```php
@@ -437,8 +554,17 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 *          // Returns: 'Email Address'
 		 *          ```
 		 */
-		public function get_title(): ?string {
-			return $this->get_attribute( 'title' );
+		public function get_title(): string {
+			return $this->get_attribute( 'title', '' );
+		}
+
+		/**
+		 * Get description.
+		 *
+		 * @return string
+		 */
+		public function get_description(): string {
+			return wp_strip_all_tags( $this->get_attribute( 'description', '' ) );
 		}
 
 		/**
@@ -448,14 +574,14 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 * - Regular: settings_id[field_id]
 		 * - Group: settings_id[field_id][]
 		 *
-		 * @since 1.0.0
-		 *
 		 * @param bool $is_group Whether this is a group/multi-value field. Default false.
 		 *
 		 * @return string The generated name attribute value.
 		 *
-		 * @see Field::get_settings_id() For the settings ID portion.
-		 * @see Field::get_id() For the field ID portion.
+		 * @since 1.0.0
+		 *
+		 * @see   Field::get_settings_id() For the settings ID portion.
+		 * @see   Field::get_id() For the field ID portion.
 		 *
 		 * @example
 		 *          ```php
@@ -479,11 +605,11 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 * Creates a unique option name for private fields stored as separate
 		 * WordPress options (not in the main settings array).
 		 *
-		 * @since 1.0.0
-		 *
 		 * @return string The private option name in format: _settings_id__field_id
 		 *
-		 * @see Field::is_private() For checking private status.
+		 * @since 1.0.0
+		 *
+		 * @see   Field::is_private() For checking private status.
 		 *
 		 * @example
 		 *          ```php
@@ -504,11 +630,11 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 * Private fields are stored as separate WordPress options rather than
 		 * in the main settings array, useful for sensitive data like API keys.
 		 *
-		 * @since 1.0.0
-		 *
 		 * @return bool True if field is private, false otherwise.
 		 *
-		 * @see Field::get_private_name() For private option name generation.
+		 * @since 1.0.0
+		 *
+		 * @see   Field::get_private_name() For private option name generation.
 		 *
 		 * @example
 		 *          ```php
@@ -526,11 +652,11 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 *
 		 * Generates the ID for the HTML5 datalist element associated with this field.
 		 *
-		 * @since 1.0.0
-		 *
 		 * @return string The datalist ID in format: field_id-datalist
 		 *
-		 * @see Field::get_datalist_markup() For datalist HTML generation.
+		 * @since 1.0.0
+		 *
+		 * @see   Field::get_datalist_markup() For datalist HTML generation.
 		 *
 		 * @example
 		 *          ```php
@@ -552,12 +678,12 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 * Returns the field type after applying type aliases. For example,
 		 * 'toggle' becomes 'checkbox', 'select2' becomes 'select'.
 		 *
-		 * @since 1.0.0
-		 *
 		 * @return string The normalized field type.
 		 *
-		 * @see Field::get_raw_type() For the original type.
-		 * @see Field::get_type_alias() For the alias mappings.
+		 * @since 1.0.0
+		 *
+		 * @see   Field::get_raw_type() For the original type.
+		 * @see   Field::get_type_alias() For the alias mappings.
 		 *
 		 * @example
 		 *          ```php
@@ -584,11 +710,11 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 * Returns the field type exactly as specified in the configuration,
 		 * without applying any aliases.
 		 *
-		 * @since 1.0.0
-		 *
 		 * @return string The raw field type. Defaults to 'text'.
 		 *
-		 * @see Field::get_type() For the normalized type.
+		 * @since 1.0.0
+		 *
+		 * @see   Field::get_type() For the normalized type.
 		 *
 		 * @example
 		 *          ```php
@@ -597,6 +723,11 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 *          ```
 		 */
 		public function get_raw_type(): string {
+			/**
+			 * Get type.
+			 *
+			 * @var string
+			 */
 			return $this->get_attribute( 'type', 'text' );
 		}
 
@@ -606,11 +737,11 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 * Returns array mapping special field types to their base types.
 		 * Used for determining which input method to use.
 		 *
-		 * @since 1.0.0
-		 *
 		 * @return string[] Associative array of type aliases.
 		 *
-		 * @see Field::get_type() Uses these aliases.
+		 * @since 1.0.0
+		 *
+		 * @see   Field::get_type() Uses these aliases.
 		 *
 		 * @example
 		 *          ```php
@@ -632,31 +763,9 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 				'code'               => 'text',
 				'select2'            => 'select',
 				'wc-enhanced-select' => 'select',
+				'select-woo'         => 'select',
 				'toggle'             => 'checkbox',
 			);
-		}
-
-		/**
-		 * Check if field type is a group type.
-		 *
-		 * Group type fields contain nested field configurations.
-		 *
-		 * @since 1.0.0
-		 *
-		 * @return bool True if type is 'group', false otherwise.
-		 *
-		 * @see Field::group_input() For group field rendering.
-		 * @see Field::get_group_fields() For nested fields access.
-		 *
-		 * @example
-		 *          ```php
-		 *          if ( $field->is_type_group() ) {
-		 *              $nested = $field->get_group_fields();
-		 *          }
-		 *          ```
-		 */
-		public function is_type_group(): bool {
-			return 'group' === $this->get_type();
 		}
 
 		/**
@@ -665,18 +774,31 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 * These types render multiple input elements (radio buttons, checkboxes)
 		 * and require special handling for labels and values.
 		 *
-		 * @since 1.0.0
-		 *
 		 * @return string[] Array of group input type names.
+		 *
+		 * @since 1.0.0
 		 *
 		 * @example
 		 *          ```php
 		 *          $group_types = $field->group_inputs();
-		 *          // Returns: array( 'radio', 'checkbox', 'toggle', 'group' )
+		 *          // Returns: array( 'radio', 'checkbox', 'toggle' )
 		 *          ```
 		 */
 		public function group_inputs(): array {
-			return array( 'radio', 'checkbox', 'toggle', 'group' );
+			return array( 'radio', 'checkbox', 'toggle' );
+		}
+
+		/**
+		 * Is input value is array.
+		 *
+		 * @return bool
+		 */
+		public function is_multi_input(): bool {
+
+			$options        = $this->get_options();
+			$is_multi_input = in_array( $this->get_type(), array( 'radio', 'checkbox', 'toggle' ), true );
+
+			return $is_multi_input && count( $options ) > 0;
 		}
 
 		// =====================================================================
@@ -688,9 +810,10 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 *
 		 * Returns the options array configured for fields that offer choices.
 		 *
-		 * @since 1.0.0
+		 * @return array<array-key, string|array{label: string, description?: string}> Options as key-value pairs.
+		 *                                        A value may also be a label/description pair.
 		 *
-		 * @return string[]|array<string, string> Options as key-value pairs.
+		 * @since 1.0.0
 		 *
 		 * @example
 		 *          ```php
@@ -709,11 +832,11 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		/**
 		 * Check if field has a custom sanitize callback.
 		 *
-		 * @since 1.0.0
-		 *
 		 * @return bool True if custom sanitize_callback is set.
 		 *
-		 * @see Field::get_sanitize_callback() For retrieving the callback.
+		 * @since 1.0.0
+		 *
+		 * @see   Field::get_sanitize_callback() For retrieving the callback.
 		 */
 		public function has_sanitize_callback(): bool {
 			return $this->has_attribute( 'sanitize_callback' );
@@ -722,11 +845,11 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		/**
 		 * Check if field has a custom escape callback.
 		 *
-		 * @since 1.0.0
-		 *
 		 * @return bool True if custom escape_callback is set.
 		 *
-		 * @see Field::get_escape_callback() For retrieving the callback.
+		 * @since 1.0.0
+		 *
+		 * @see   Field::get_escape_callback() For retrieving the callback.
 		 */
 		public function has_escape_callback(): bool {
 			return $this->has_attribute( 'escape_callback' );
@@ -739,11 +862,11 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 * before storing in the database. Uses custom callback if set, otherwise
 		 * determines based on field type.
 		 *
-		 * @since 1.0.0
+		 * @return callable-string The sanitization function name.
 		 *
-		 * @return string The sanitization function name.
+		 * @since   1.0.0
 		 *
-		 * @see Field::has_sanitize_callback() For checking custom callback.
+		 * @see     Field::has_sanitize_callback() For checking custom callback.
 		 *
 		 * @example
 		 *          ```php
@@ -764,6 +887,11 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 			$type = $this->get_type();
 
 			if ( $this->has_sanitize_callback() ) {
+				/**
+				 * Callback string.
+				 *
+				 * @var callable-string
+				 */
 				return $this->get_attribute( 'sanitize_callback' );
 			}
 
@@ -790,11 +918,11 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 * from the database. Uses custom callback if set, otherwise determines
 		 * based on field type.
 		 *
-		 * @since 1.0.0
+		 * @return callable-string The escape function name.
 		 *
-		 * @return string The escape function name.
+		 * @since   1.0.0
 		 *
-		 * @see Field::has_escape_callback() For checking custom callback.
+		 * @see     Field::has_escape_callback() For checking custom callback.
 		 *
 		 * @example
 		 *          ```php
@@ -815,6 +943,11 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 			$type = $this->get_type();
 
 			if ( $this->has_escape_callback() ) {
+				/**
+				 * Callback.
+				 *
+				 * @var callable-string
+				 */
 				return $this->get_attribute( 'escape_callback' );
 			}
 
@@ -844,9 +977,9 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 * Returns all field attributes as originally configured plus any
 		 * modifications made during processing.
 		 *
-		 * @since 1.0.0
+		 * @return array<array-key, mixed> The field configuration array.
 		 *
-		 * @return string[]|array<string, mixed> The field configuration array.
+		 * @since 1.0.0
 		 *
 		 * @example
 		 *          ```php
@@ -861,13 +994,13 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		/**
 		 * Check if field has a specific attribute.
 		 *
-		 * @since 1.0.0
-		 *
 		 * @param string $attribute The attribute name to check.
 		 *
 		 * @return bool True if attribute exists, false otherwise.
 		 *
-		 * @see Field::get_attribute() For retrieving attribute values.
+		 * @since 1.0.0
+		 *
+		 * @see   Field::get_attribute() For retrieving attribute values.
 		 *
 		 * @example
 		 *          ```php
@@ -888,14 +1021,28 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 * Retrieves an attribute from the field configuration, returning
 		 * the default value if the attribute is not set.
 		 *
+		 * @param string $attribute     The attribute name to retrieve.
+		 * @param mixed  $default_value Optional. Default if not set. Default null.
+		 *
+		 * @return mixed The attribute value, or the default when the attribute is not set.
+		 *
+		 * The well-known configuration keys below always carry the same type, so they are
+		 * declared here instead of being narrowed again at every read site.
+		 *
+		 * @phpstan-return ($attribute is 'id'|'constant'|'description'|'title'|'tooltip'|'placeholder' ? string
+		 *                 : ($attribute is 'units' ? array<string>
+		 *                 : ($attribute is 'options' ? array<array-key, string|array{label: string, description?: string}>
+		 *                 : ($attribute is 'property' ? array{type:string, description?:string,format?:string,required?:bool,readonly?:bool,items?:array{type:string[]}}
+		 *                 : ($attribute is 'html_attributes' ? array<string, mixed>
+		 *                 : ($attribute is 'html_datalist' ? array<array-key, string>
+		 *                 : ($attribute is 'disabled' ? bool|string
+		 *                 : ($attribute is 'fields' ? array<array-key, array<array-key, mixed>>
+		 *                 : ($attribute is 'add_tag' ? string|array<array-key, string>|null
+		 *                 : mixed)))))))))
+		 *
 		 * @since 1.0.0
 		 *
-		 * @param string                    $attribute     The attribute name to retrieve.
-		 * @param string|string[]|null|bool $default_value Optional. Default if not set. Default null.
-		 *
-		 * @return string|string[]|null|bool The attribute value or default.
-		 *
-		 * @see Field::has_attribute() For existence checking.
+		 * @see   Field::has_attribute() For existence checking.
 		 *
 		 * @example
 		 *          ```php
@@ -909,45 +1056,6 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 			return $field[ $attribute ] ?? $default_value;
 		}
 
-		/**
-		 * Check if field should be shown in REST API.
-		 *
-		 * Validates the show_in_rest attribute to determine REST API visibility.
-		 * Returns false if attribute is missing, false, or empty string.
-		 *
-		 * @since 1.0.0
-		 *
-		 * @return bool True if field should be included in REST API.
-		 *
-		 * @see Field::get_rest_value() For REST API value retrieval.
-		 * @see Field::get_rest_type() For REST schema type.
-		 *
-		 * @example
-		 *          ```php
-		 *          if ( $field->has_show_in_rest() ) {
-		 *              $schema['properties'][ $field->get_id() ] = array(
-		 *                  'type' => $field->get_rest_type(),
-		 *              );
-		 *          }
-		 *          ```
-		 */
-		public function has_show_in_rest(): bool {
-
-			if ( ! $this->has_attribute( 'show_in_rest' ) ) {
-				return false;
-			}
-
-			if ( false === $this->get_attribute( 'show_in_rest' ) ) {
-				return false;
-			}
-
-			if ( is_string( $this->get_attribute( 'show_in_rest' ) ) && $this->is_empty_string( $this->get_attribute( 'show_in_rest' ) ) ) {
-				return false;
-			}
-
-			return true;
-		}
-
 		// =====================================================================
 		// CSS Class Methods
 		// =====================================================================
@@ -957,11 +1065,11 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 *
 		 * Returns WordPress standard text input size classes.
 		 *
-		 * @since 1.0.0
-		 *
 		 * @return string[] Array of size class names.
 		 *
-		 * @see Field::prepare_classes() Uses these for size class handling.
+		 * @since 1.0.0
+		 *
+		 * @see   Field::prepare_classes() Uses these for size class handling.
 		 *
 		 * @example
 		 *          ```php
@@ -979,14 +1087,14 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 * Combines user-specified classes with default classes, handling
 		 * size class conflicts (user size classes override defaults).
 		 *
-		 * @since 1.0.0
-		 *
 		 * @param string|string[] $classes       User-specified class names.
 		 * @param string|string[] $default_value Default class names.
 		 *
 		 * @return string[] Merged array of unique class names.
 		 *
-		 * @see Field::get_field_size_css_classes() For size class detection.
+		 * @since 1.0.0
+		 *
+		 * @see   Field::get_field_size_css_classes() For size class detection.
 		 *
 		 * @example
 		 *          ```php
@@ -1032,11 +1140,11 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 *
 		 * Returns the class attribute from field configuration.
 		 *
-		 * @since 1.0.0
-		 *
 		 * @param string $default_value Optional. Default class if none set.
 		 *
-		 * @return bool|string|string[]|null The class value.
+		 * @return list<string>|string The class value.
+		 *
+		 * @since 1.0.0
 		 *
 		 * @example
 		 *          ```php
@@ -1044,6 +1152,11 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 *          ```
 		 */
 		public function get_css_class( string $default_value = '' ) {
+			/**
+			 * CSS Class.
+			 *
+			 * @var list<string>|string
+			 */
 			return $this->get_attribute( 'class', $default_value );
 		}
 
@@ -1056,11 +1169,11 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 *
 		 * Returns the suffix displayed after the input field (e.g., units like "px", "%").
 		 *
-		 * @since 1.0.0
-		 *
 		 * @return string|null The suffix text or null.
 		 *
-		 * @see Field::has_suffix() For checking suffix existence.
+		 * @since 1.0.0
+		 *
+		 * @see   Field::has_suffix() For checking suffix existence.
 		 *
 		 * @example
 		 *          ```php
@@ -1069,29 +1182,33 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 *          ```
 		 */
 		public function get_suffix(): ?string {
+			/**
+			 * Suffix.
+			 *
+			 * @var string|null
+			 */
 			return $this->get_attribute( 'suffix' );
 		}
 
 		/**
 		 * Check if field has a suffix.
 		 *
-		 * @since 1.0.0
-		 *
 		 * @return bool True if suffix is configured.
 		 *
-		 * @see Field::get_suffix() For retrieving the suffix.
+		 * @since 1.0.0
+		 *
+		 * @see   Field::get_suffix() For retrieving the suffix.
 		 */
 		public function has_suffix(): bool {
 			return $this->has_attribute( 'suffix' );
 		}
 
-
 		/**
 		 * Check unpredicted input value and saved values.
 		 *
-		 * @param bool                              $in_array_check Is in array check.
-		 * @param int|string                        $input_value Input value.
-		 * @param int|string|array<int, mixed>|null $saved_value Saved value.
+		 * @param bool  $in_array_check Is in array check.
+		 * @param mixed $input_value    Input value.
+		 * @param mixed $saved_value    Saved value.
 		 *
 		 * @return bool
 		 */
@@ -1101,12 +1218,25 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 				return false;
 			}
 
-			// $input_value and $saved_value data type is unpredictable so we have to disable PHPCS StrictComparisons and StrictInArray.
-			if ( $in_array_check ) {
-				return in_array( $input_value, is_array( $saved_value ) ? $saved_value : array( $saved_value ) ); // phpcs:ignore WordPress.PHP.StrictInArray.MissingTrueStrict
+			if ( is_numeric( $input_value ) ) {
+				$input_value = sanitize_text_field( (string) $input_value );
 			}
 
-			return $input_value == $saved_value; // phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual
+			// $input_value and $saved_value data type is unpredictable so we convert all saved value and input value to string.
+			if ( $in_array_check ) {
+				$saved_value = array_map(
+					static function ( $item ) {
+						return is_scalar( $item ) ? sanitize_text_field( (string) $item ) : '';
+					},
+					is_array( $saved_value ) ? $saved_value : array( $saved_value )
+				);
+
+				return in_array( $input_value, $saved_value, true );
+			}
+
+			$saved_value = is_scalar( $saved_value ) ? sanitize_text_field( (string) $saved_value ) : '';
+
+			return $input_value === $saved_value;
 		}
 
 		// =====================================================================
@@ -1118,11 +1248,11 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 *
 		 * Returns the default list of CSS units for unit input fields.
 		 *
-		 * @since 1.0.0
-		 *
 		 * @return string[] Array of unit strings.
 		 *
-		 * @see Field::unit_input() Uses these as default units.
+		 * @since 1.0.0
+		 *
+		 * @see   Field::unit_input() Uses these as default units.
 		 *
 		 * @example
 		 *          ```php
@@ -1151,14 +1281,14 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 *
 		 * Extracts the numeric value and unit from a CSS-style value string.
 		 *
-		 * @since 1.0.0
-		 *
 		 * @param string $value The unit value string (e.g., "10px", "1.5em").
 		 *
 		 * @return string[] Array with 'value' and 'unit' keys.
 		 *
-		 * @see Field::unit_input() Uses this for value parsing.
-		 * @see Field::get_unit_markup() Uses this for unit selection.
+		 * @since 1.0.0
+		 *
+		 * @see   Field::unit_input() Uses this for value parsing.
+		 * @see   Field::get_unit_markup() Uses this for unit selection.
 		 *
 		 * @example
 		 *          ```php
@@ -1192,15 +1322,15 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 *
 		 * Creates an HTML select element for choosing CSS units.
 		 *
-		 * @since 1.0.0
-		 *
 		 * @param string $id    The base element ID.
 		 * @param string $value The current value including unit.
 		 *
 		 * @return string HTML select element markup.
 		 *
-		 * @see Field::parse_unit() For extracting current unit.
-		 * @see Field::get_available_units() For default units list.
+		 * @since 1.0.0
+		 *
+		 * @see   Field::parse_unit() For extracting current unit.
+		 * @see   Field::get_available_units() For default units list.
 		 *
 		 * @example
 		 *          ```php
@@ -1213,7 +1343,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 			$_id   = sprintf( '%s-unit', $id );
 			$units = $this->get_attribute( 'units', $this->get_available_units() );
 
-			['unit' => $unit] = $this->parse_unit( $value );
+			[ 'unit' => $unit ] = $this->parse_unit( $value );
 
 			$options = array();
 
@@ -1222,6 +1352,15 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 			}
 
 			return sprintf( '<select id="%s">%s</select>', esc_attr( $_id ), implode( '', $options ) );
+		}
+
+		/**
+		 * Get Additional HTML Attribute.
+		 *
+		 * @return array<array-key, mixed>
+		 */
+		public function get_additional_html_attributes(): array {
+			return $this->get_attribute( 'html_attributes', array() );
 		}
 
 		// =====================================================================
@@ -1234,13 +1373,13 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 * Creates HTML for text-type inputs including text, email, url, password,
 		 * search, and other single-line text inputs.
 		 *
-		 * @since 1.0.0
-		 *
 		 * @param string $css_class Optional. Default CSS class. Default 'regular-text'.
 		 *
 		 * @return string The HTML input markup.
 		 *
-		 * @see Field::get_input_markup() Calls this for text-type fields.
+		 * @since 1.0.0
+		 *
+		 * @see   Field::get_input_markup() Calls this for text-type fields.
 		 *
 		 * @example
 		 *          ```php
@@ -1253,11 +1392,17 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 			$id                    = $this->get_settings()->get_field_id( $this->get_id() );
 			$class                 = $this->get_css_class();
 			$type                  = $this->get_type();
-			$additional_attributes = $this->get_attribute( 'html_attributes', array() );
+			$additional_attributes = $this->get_additional_html_attributes();
 			$escape_callback       = $this->get_escape_callback();
-			$value                 = map_deep( $this->get_value(), $escape_callback );
-			$raw_type              = $this->get_raw_type();
-			$system_class          = array( $css_class );
+			/**
+			 * Value.
+			 *
+			 * @var string $value
+			 */
+			$value        = map_deep( $this->get_value(), $escape_callback );
+			$raw_type     = $this->get_raw_type();
+			$system_class = array( $css_class );
+			$masked       = false;
 
 			if ( 'code' === $raw_type ) {
 				$system_class[] = 'code';
@@ -1283,6 +1428,24 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 				$attributes['aria-describedby'] = sprintf( '%s-description', $id );
 			}
 
+			if ( $this->has_attribute( 'mask' ) ) {
+				$masked = $this->get_attribute( 'mask' );
+			}
+
+			if ( $this->has_attribute( 'disabled' ) ) {
+				$attributes['disabled'] = $this->string_to_boolean( $this->get_attribute( 'disabled' ) );
+			}
+
+			if ( $this->has_constant_value() ) {
+				$attributes['disabled'] = true;
+				if ( $masked ) {
+					$attributes['value'] = $this->mask_string( $value );
+				}
+			} elseif ( $masked ) {
+				$attributes['type']    = 'password';
+				$attributes['class'][] = 'code';
+			}
+
 			if ( $this->has_attribute( 'required' ) ) {
 				$attributes['required'] = true;
 			}
@@ -1294,11 +1457,14 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 			$wrapper_classes = array(
 				'has-suffix' => $this->has_suffix(),
 				'input-container',
+				'has-mask'   => $masked && ! $this->has_constant_value(),
 			);
 
-			$suffix_markup = $this->has_suffix() ? sprintf( '<span class="input-suffix">%s</span>', $this->get_suffix() ) : '';
+			$suffix_markup = $this->has_suffix() ? sprintf( '<span class="input-suffix">%s</span>', esc_html( $this->get_suffix() ?? '' ) ) : '';
 
-			return sprintf( '<div class="%s"><span class="input-field"><input %s /></span> %s</div>', esc_attr( $this->get_css_classes( $wrapper_classes ) ), $this->get_html_attributes( $attributes, $additional_attributes ), $suffix_markup );
+			$mask_markup = $masked && ! $this->has_constant_value() ? '<span class="input-mask-button"><button data-storepress-toggle-mask-for="' . esc_attr( $attributes['id'] ) . '" type="button" class="button"><span class="dashicons dashicons-hidden" aria-hidden="true"></span></button></span>' : '';
+
+			return sprintf( '<div class="%s"><span class="input-field"><input %s /> %s </span> %s</div>', esc_attr( $this->get_css_classes( $wrapper_classes ) ), $this->get_html_attributes( $attributes, $additional_attributes ), $mask_markup, $suffix_markup );
 		}
 
 		/**
@@ -1307,14 +1473,14 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 * Creates HTML for number inputs with unit selection (e.g., "10px", "2em").
 		 * Includes a number input, unit dropdown, and hidden field for combined value.
 		 *
-		 * @since 1.0.0
-		 *
 		 * @param string $css_class Optional. Default CSS class. Default 'small-text'.
 		 *
 		 * @return string The HTML input markup with unit selector.
 		 *
-		 * @see Field::parse_unit() For value parsing.
-		 * @see Field::get_unit_markup() For unit dropdown.
+		 * @since 1.0.0
+		 *
+		 * @see   Field::parse_unit() For value parsing.
+		 * @see   Field::get_unit_markup() For unit dropdown.
 		 *
 		 * @example
 		 *          ```php
@@ -1325,13 +1491,18 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 
 			$id                    = $this->get_settings()->get_field_id( $this->get_id() );
 			$class                 = $this->get_css_class();
-			$additional_attributes = $this->get_attribute( 'html_attributes', array() );
+			$additional_attributes = $this->get_additional_html_attributes();
 			$units                 = $this->get_attribute( 'units', array() );
 			$escape_callback       = $this->get_escape_callback();
-			$value                 = map_deep( $this->get_value(), $escape_callback );
-			$system_class          = array( $css_class );
+			/**
+			 * Value.
+			 *
+			 * @var string $value
+			 */
+			$value        = map_deep( $this->get_value(), $escape_callback );
+			$system_class = array( $css_class );
 
-			['value' => $input] = $this->parse_unit( $value );
+			[ 'value' => $input ] = $this->parse_unit( $value );
 
 			$attributes = array(
 				'id'    => $id,
@@ -1366,7 +1537,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 
 			$unit_hidden_input = sprintf( '<input class="input-unit-value" readonly name="%s" type="hidden" value="%s" />', $this->get_name(), $value );
 
-			$suffix_markup = $has_suffix ? sprintf( '<span class="input-suffix">%s</span>', $units[0] ) : $unit_markup;
+			$suffix_markup = $has_suffix ? sprintf( '<span class="input-suffix">%s</span>', esc_html( $units[0] ) ) : $unit_markup;
 
 			$attrs = $this->get_html_attributes( $additional_attributes, $attributes );
 
@@ -1378,13 +1549,13 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 *
 		 * Creates HTML for multi-line text input fields.
 		 *
-		 * @since 1.0.0
-		 *
 		 * @param string $css_class Optional. Default CSS class. Default 'regular-text'.
 		 *
 		 * @return string The HTML textarea markup.
 		 *
-		 * @see Field::get_input_markup() Calls this for textarea type.
+		 * @since 1.0.0
+		 *
+		 * @see   Field::get_input_markup() Calls this for textarea type.
 		 *
 		 * @example
 		 *          ```php
@@ -1393,13 +1564,19 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 */
 		public function textarea_input( string $css_class = 'regular-text' ): string {
 
-			$id                    = $this->get_settings()->get_field_id( $this->get_id() );
-			$class                 = $this->get_css_class();
-			$type                  = $this->get_type();
-			$additional_attributes = $this->get_attribute( 'html_attributes', array() );
+			$id    = $this->get_settings()->get_field_id( $this->get_id() );
+			$class = $this->get_css_class();
+			$type  = $this->get_type();
+
+			$additional_attributes = $this->get_additional_html_attributes();
 
 			$escape_callback = $this->get_escape_callback();
-			$value           = map_deep( $this->get_value(), $escape_callback );
+			/**
+			 * Value.
+			 *
+			 * @var string $value
+			 */
+			$value = map_deep( $this->get_value(), $escape_callback );
 
 			$attributes = array(
 				'id'    => $id,
@@ -1433,11 +1610,11 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 * Creates HTML for checkbox, radio, and toggle inputs. Handles both
 		 * single options and multiple option groups.
 		 *
-		 * @since 1.0.0
-		 *
 		 * @return string The HTML fieldset with inputs markup.
 		 *
-		 * @see Field::get_input_markup() Calls this for checkbox/radio/toggle types.
+		 * @since 1.0.0
+		 *
+		 * @see   Field::get_input_markup() Calls this for checkbox/radio/toggle types.
 		 *
 		 * @example
 		 *          ```php
@@ -1482,7 +1659,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 			/**
 			 * Group Options.
 			 *
-			 * @var array<string, string> $options
+			 * @var array<string, string|array{label: string, description?: string}> $options
 			 */
 			foreach ( $options as $option_key => $option_value ) {
 
@@ -1514,10 +1691,15 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 					$attributes['id'] = $id;
 				}
 
+				// Make empty value input for checkbox and toggle.
+				if ( $is_checkbox || $is_toggle ) {
+					$inputs[] = sprintf( '<input type="hidden" name="%s" value="no">', esc_attr( $name ) );
+				}
+
 				$inputs[] = sprintf( '<label for="%s"><input %s /><span>%s</span></label> %s', esc_attr( $uniq_id ), $this->get_html_attributes( $attributes ), esc_html( $option_value ), wp_kses_post( $option_description ) );
 			}
 
-			return sprintf( '<fieldset><legend class="screen-reader-text">%s</legend>%s</fieldset>', $title, implode( '<br />', $inputs ) );
+			return sprintf( '<fieldset><legend class="screen-reader-text">%s</legend>%s</fieldset>', esc_html( $title ), implode( ' ', $inputs ) );
 		}
 
 		/**
@@ -1526,11 +1708,11 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 * Creates HTML for select dropdowns including support for multiple
 		 * selection and enhanced select libraries (Select2, WooCommerce).
 		 *
-		 * @since 1.0.0
-		 *
 		 * @return string The HTML select element markup.
 		 *
-		 * @see Field::get_input_markup() Calls this for select types.
+		 * @since 1.0.0
+		 *
+		 * @see   Field::get_input_markup() Calls this for select types.
 		 *
 		 * @example
 		 *          ```php
@@ -1539,24 +1721,23 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 */
 		public function select_input(): string {
 
-			$id                    = $this->get_settings()->get_field_id( $this->get_id() );
-			$type                  = $this->get_type();
-			$title                 = $this->get_title();
-			$value                 = $this->get_value();
-			$is_multiple           = $this->has_attribute( 'multiple' );
-			$options               = $this->get_options();
-			$class                 = $this->get_css_class();
-			$name                  = $this->get_name( $is_multiple );
-			$additional_attributes = $this->get_attribute( 'html_attributes', array() );
+			$id          = $this->get_settings()->get_field_id( $this->get_id() );
+			$type        = $this->get_type();
+			$title       = $this->get_title();
+			$value       = $this->get_value();
+			$is_multiple = $this->has_attribute( 'multiple' );
+			$options     = $this->get_options();
+			$class       = $this->get_css_class();
+			$name        = $this->get_name( $is_multiple );
+
+			$additional_attributes = $this->get_additional_html_attributes();
 
 			$raw_type     = $this->get_raw_type();
 			$system_class = array( 'regular-text' );
 
-			if ( 'select2' === $raw_type ) {
-				$system_class[] = 'select2';
-			}
+			$select_types = array( 'select-woo', 'select2', 'wc-enhanced-select' );
 
-			if ( 'wc-enhanced-select' === $raw_type ) {
+			if ( in_array( $raw_type, $select_types, true ) ) {
 				$system_class[] = 'wc-enhanced-select';
 			}
 
@@ -1581,8 +1762,19 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 
 			$inputs = array();
 
+			if ( $this->is_empty_array( $options ) ) {
+				$message = sprintf( 'Select type "<strong>%s</strong>" have no options defined. Please add options as array.', $title );
+				wp_trigger_error( '', $message );
+			}
+
+
 			foreach ( $options as $option_key => $option_value ) {
 				$selected = $this->unpredicted_comparison( $is_multiple, $option_key, $value );
+
+				if ( is_array( $option_value ) && isset( $option_value['label'] ) ) {
+					$option_value = $option_value['label'];
+				}
+
 				$inputs[] = sprintf( '<option %s value="%s"><span>%s</span></option>', $this->get_html_attributes( array( 'selected' => $selected ) ), esc_attr( $option_key ), esc_html( $option_value ) );
 			}
 
@@ -1599,13 +1791,13 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 * Delegates to the parent settings object's custom_field method for
 		 * rendering non-standard field types. Triggers error if method not implemented.
 		 *
-		 * @since 1.0.0
-		 *
 		 * @return string The custom field HTML markup.
 		 *
 		 * @throws \WP_Exception If custom_field method not implemented.
 		 *
-		 * @see Field::get_input_markup() Calls this for unknown types.
+		 * @since   1.0.0
+		 *
+		 * @see     Field::get_input_markup() Calls this for unknown types.
 		 *
 		 * @example Implementing custom fields in Settings class:
 		 *          ```php
@@ -1622,6 +1814,11 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 			$type = $this->get_type();
 
 			if ( method_exists( $this->get_settings(), 'custom_field' ) ) {
+				/**
+				 * Custom field.
+				 *
+				 * @var string
+				 */
 				return $this->get_settings()->custom_field( $this );
 			}
 
@@ -1630,433 +1827,6 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 			wp_trigger_error( '', $message );
 
 			return '';
-		}
-
-		// =====================================================================
-		// Group Field Methods
-		// =====================================================================
-
-		/**
-		 * Get nested Field objects for group type.
-		 *
-		 * Creates Field instances for each nested field in a group configuration.
-		 *
-		 * @since 1.0.0
-		 *
-		 * @return Field[] Array of Field objects for nested fields.
-		 *
-		 * @see Field::is_type_group() For group type checking.
-		 * @see Field::group_input() Uses this for rendering.
-		 *
-		 * @example
-		 *          ```php
-		 *          foreach ( $field->get_group_fields() as $nested_field ) {
-		 *              echo $nested_field->get_input_markup();
-		 *          }
-		 *          ```
-		 */
-		public function get_group_fields(): array {
-
-			$name         = $this->get_name();
-			$group_value  = $this->get_value( array() );
-			$group_fields = $this->get_attribute( 'fields', array() );
-
-			$fields = array();
-
-			/**
-			 * Group Filed object array
-			 *
-			 * @var array<string, mixed> $group_fields $group_fields
-			 */
-
-			foreach ( $group_fields as $field ) {
-
-				$_field = ( new self( $this->get_settings(), $field, $group_value ) )->add_settings_id( $name );
-
-				$fields[] = $_field;
-			}
-
-			return $fields;
-		}
-
-		/**
-		 * Get REST API values for group fields.
-		 *
-		 * Collects escaped values from all nested fields that should be
-		 * included in REST API responses.
-		 *
-		 * @since 1.0.0
-		 *
-		 * @return array<string, string|string[]> Associative array of field IDs to values.
-		 *
-		 * @see Field::has_show_in_rest() For REST visibility check.
-		 *
-		 * @example
-		 *          ```php
-		 *          $rest_values = $field->get_rest_group_values();
-		 *          // Returns: array( 'sub_field_1' => 'value1', 'sub_field_2' => 'value2' )
-		 *          ```
-		 */
-		public function get_rest_group_values(): array {
-
-			$values = array();
-
-			foreach ( $this->get_group_fields() as $field ) {
-
-				if ( false === $field->has_show_in_rest() ) {
-					continue;
-				}
-
-				$id              = $field->get_id();
-				$escape_callback = $this->get_escape_callback();
-				$value           = map_deep( $field->get_value(), $escape_callback );
-
-				$values[ $id ] = $value;
-			}
-
-			return $values;
-		}
-
-		/**
-		 * Get REST API value for this field.
-		 *
-		 * Returns the escaped field value suitable for REST API responses.
-		 *
-		 * @since 1.0.0
-		 *
-		 * @return mixed The escaped field value.
-		 *
-		 * @see Field::get_escape_callback() For the escape function.
-		 *
-		 * @example
-		 *          ```php
-		 *          $rest_value = $field->get_rest_value();
-		 *          ```
-		 */
-		public function get_rest_value() {
-			$escape_callback = $this->get_escape_callback();
-
-			return map_deep( $this->get_value(), $escape_callback );
-		}
-
-		/**
-		 * Get all values from group fields.
-		 *
-		 * Collects raw values from all nested fields in a group.
-		 *
-		 * @since 1.0.0
-		 *
-		 * @return array<string, mixed> Associative array of field IDs to values.
-		 *
-		 * @see Field::get_group_fields() For nested field access.
-		 *
-		 * @example
-		 *          ```php
-		 *          $all_values = $field->get_group_values();
-		 *          ```
-		 */
-		public function get_group_values(): array {
-
-			$values = array();
-
-			foreach ( $this->get_group_fields() as $field ) {
-				$id            = $field->get_id();
-				$value         = $field->get_value();
-				$values[ $id ] = $value;
-			}
-
-			return $values;
-		}
-
-		/**
-		 * Get a specific nested field's value.
-		 *
-		 * Retrieves the value of a single field within a group by its ID.
-		 *
-		 * @since 1.0.0
-		 *
-		 * @param string                    $field_id      The nested field ID to find.
-		 * @param bool|null|string|string[] $default_value Optional. Default if not found.
-		 *
-		 * @return bool|null|string|string[] The field value or default.
-		 *
-		 * @see Field::get_group_fields() For nested field access.
-		 *
-		 * @example
-		 *          ```php
-		 *          $sub_value = $field->get_group_value( 'sub_field_id', 'default' );
-		 *          ```
-		 */
-		public function get_group_value( string $field_id, $default_value = null ) {
-
-			foreach ( $this->get_group_fields() as $field ) {
-				$id = $field->get_id();
-				if ( $id === $field_id ) {
-					return $field->get_value( $default_value );
-				}
-			}
-
-			return $default_value;
-		}
-
-		/**
-		 * Generate group field input markup.
-		 *
-		 * Creates HTML for group-type fields containing multiple nested inputs
-		 * within a fieldset. Supports various nested field types including text,
-		 * select, checkbox, radio, textarea, and unit inputs.
-		 *
-		 * @since 1.0.0
-		 *
-		 * @param string $css_class Optional. Default CSS class for inputs. Default 'small-text'.
-		 *
-		 * @return string The HTML fieldset markup containing all nested fields.
-		 *
-		 * @see Field::get_group_fields() For nested field retrieval.
-		 * @see Field::get_input_markup() Calls this for group type.
-		 *
-		 * @example
-		 *          ```php
-		 *          $html = $field->group_input();
-		 *          ```
-		 */
-		public function group_input( string $css_class = 'small-text' ): string {
-
-			$group_id     = $this->get_id();
-			$group_title  = $this->get_title();
-			$group_fields = $this->get_group_fields();
-
-			$inputs = array();
-
-			foreach ( $group_fields as $field ) {
-
-				$field_id          = $field->get_id();
-				$uniq_id           = $this->get_settings()->get_group_field_id( $group_id, $field_id );
-				$field_title       = $field->get_title();
-				$field_type        = $field->get_type();
-				$raw_field_type    = $field->get_raw_type();
-				$field_options     = $field->get_options();
-				$field_placeholder = $field->get_attribute( 'placeholder' );
-				$field_required    = $field->has_attribute( 'required' );
-				$is_field_multiple = $field->has_attribute( 'multiple' );
-				$field_name        = $field->get_name( $is_field_multiple );
-				$field_suffix      = $field->get_suffix();
-				$has_field_suffix  = $field->has_suffix();
-				$field_classes     = $this->prepare_classes( $field->get_css_class(), $css_class );
-				$escape_callback   = $this->get_escape_callback();
-				$field_value       = map_deep( $field->get_value(), $escape_callback );
-				$field_attributes  = $field->get_attribute( 'html_attributes', array() );
-
-				$has_condition = $field->has_attribute( 'condition' );
-
-				$condition = $has_condition ? array(
-					'inert'                             => true,
-					'data-storepress-conditional-field' => $field->get_attribute( 'condition', array() ),
-				) : array();
-
-				$conditional_attr = $this->get_html_attributes( $condition );
-
-				$attributes = array(
-					'id'          => $uniq_id,
-					'type'        => $field_type,
-					'class'       => $field_classes,
-					'name'        => $field_name,
-					'value'       => $field_value,
-					'placeholder' => $field_placeholder,
-					'required'    => $field_required,
-				);
-
-				$is_toggle   = 'toggle' === $raw_field_type;
-				$is_checkbox = 'checkbox' === $field_type;
-
-				if ( $is_checkbox ) {
-					$attributes['type'] = 'checkbox';
-				}
-
-				// Group checkbox name.
-				if ( $is_checkbox && count( $field_options ) > 1 ) {
-					$attributes['name'] = $field->get_name( true );
-				}
-
-				if ( in_array( $field_type, $this->group_inputs(), true ) ) {
-
-					$attributes['class'] = array();
-
-					// Single checkbox.
-					if ( $is_checkbox && $this->is_empty_array( $field_options ) ) {
-						$attributes['value']   = 'yes';
-						$attributes['checked'] = 'yes' === $field_value;
-
-						if ( $is_toggle ) {
-							$attributes['class'][] = 'toggle';
-						}
-
-						$tooltip_markup  = $field->has_attribute( 'tooltip' ) ? sprintf( '<span data-storepress-tooltip="%s"><span class="help-tooltip"></span></span>', esc_html( $field->get_attribute( 'tooltip' ) ) ) : '';
-						$required_markup = $field->has_attribute( 'required' ) ? '<span class="required">*</span>' : '';
-
-						$inputs[] = sprintf( '<ul %s class="input-wrapper single-input-wrapper">', $conditional_attr );
-						$inputs[] = sprintf( '<li class="group-field-inputs"><label for="%s"><input %s /><span>%s</span> %s %s</label></li>', esc_attr( $uniq_id ), $this->get_html_attributes( $attributes ), esc_html( $field_title ), $required_markup, $tooltip_markup );
-						$inputs[] = '</ul>';
-						continue;
-					}
-
-					$tooltip_markup  = $field->has_attribute( 'tooltip' ) ? sprintf( '<span data-storepress-tooltip="%s"><span class="help-tooltip"></span></span>', esc_html( $field->get_attribute( 'tooltip' ) ) ) : '';
-					$required_markup = $field->has_attribute( 'required' ) ? '<span class="required">*</span>' : '';
-
-					$inputs[] = sprintf( '<ul %s class="input-wrapper multiple-input-wrapper"><li class="group-field-label"><span class="input-label-wrapper"><span class="input-label">%s</span> %s %s</span></li><li class="group-field-inputs"><ul>', $conditional_attr, esc_html( $field_title ), $required_markup, $tooltip_markup );
-					// Checkbox and Radio.
-					foreach ( $field_options as $option_key => $option_value ) {
-
-						$uniq_id               = $this->get_settings()->get_group_field_id( $group_id, $field_id, $option_key );
-						$attributes['id']      = $uniq_id;
-						$attributes['value']   = esc_attr( $option_key );
-						$attributes['checked'] = $this->unpredicted_comparison( is_array( $field_value ), $option_key, $field_value );
-
-						if ( $is_toggle ) {
-							$attributes['class'][] = 'toggle';
-						}
-
-						$attributes['required'] = false;
-
-						$inputs[] = sprintf( '<li><label for="%s"><input %s /><span>%s</span></label></li>', esc_attr( $uniq_id ), $this->get_html_attributes( $attributes ), esc_html( $option_value ) );
-					}
-					$inputs[] = '</ul></li></ul>';
-				} elseif ( 'select' === $field_type ) {
-					/**
-					 * Group Options.
-					 *
-					 * @var array<string, string> $field_options
-					 */
-
-					// @TODO: Add select2 and wc-enhanced-select support.
-
-					$attributes['multiple'] = $is_field_multiple;
-
-					$options = array();
-					foreach ( $field_options as $option_key => $option_value ) {
-
-						$is_selected = $this->unpredicted_comparison( is_array( $field_value ), $option_key, $field_value );
-						$options[]   = sprintf( '<option %s value="%s">%s</option>', selected( $is_selected, true, false ), esc_attr( $option_key ), esc_html( $option_value ) );
-					}
-
-					$tooltip_markup  = $field->has_attribute( 'tooltip' ) ? sprintf( '<span data-storepress-tooltip="%s"><span class="help-tooltip"></span></span>', esc_html( $field->get_attribute( 'tooltip' ) ) ) : '';
-					$required_markup = $field->has_attribute( 'required' ) ? '<span class="required">*</span>' : '';
-
-					$inputs[] = sprintf( '<ul %s class="input-wrapper select-input-wrapper">', $conditional_attr );
-					$inputs[] = sprintf( '<li class="group-field-label"><label for="%s"><span class="input-label-wrapper"><span class="input-label">%s</span> %s %s</span></label></li>', esc_attr( $uniq_id ), esc_html( $field_title ), $required_markup, $tooltip_markup );
-					$inputs[] = sprintf( '<li class="group-field-inputs"><select %s>%s</select></li>', $this->get_html_attributes( $attributes ), implode( '', $options ) );
-					$inputs[] = '</ul>';
-				} elseif ( 'textarea' === $field_type ) {
-					// Input box.
-					$attributes['value'] = false;
-					$tooltip_markup      = $field->has_attribute( 'tooltip' ) ? sprintf( '<span data-storepress-tooltip="%s"><span class="help-tooltip"></span></span>', esc_html( $field->get_attribute( 'tooltip' ) ) ) : '';
-					$required_markup     = $field->has_attribute( 'required' ) ? '<span class="required">*</span>' : '';
-
-					$inputs[] = sprintf( '<ul %s class="input-wrapper textarea-input-wrapper">', $conditional_attr );
-					$inputs[] = sprintf( '<li class="group-field-label"><label for="%s"><span class="input-label-wrapper"><span class="input-label">%s</span> %s %s</span></label></li><li class="group-field-inputs"><textarea %s>%s</textarea></li>', esc_attr( $uniq_id ), esc_html( $field_title ), $required_markup, $tooltip_markup, $this->get_html_attributes( $attributes, $field_attributes ), $field_value );
-					$inputs[] = '</ul>';
-				} elseif ( 'unit' === $field_type ) {
-
-					$units = $field->get_attribute( 'units', array() );
-
-					$has_suffix = count( $units ) < 2;
-
-					['value' => $input] = $this->parse_unit( $field_value );
-
-					$attributes = array(
-						'id'          => $uniq_id,
-						'type'        => 'number',
-						'class'       => $field_classes,
-						'value'       => $input,
-						'placeholder' => $field_placeholder,
-						'required'    => $field_required,
-						'step'        => 'any',
-					);
-
-					$unit_markup       = sprintf( '<span class="input-unit">%s</span>', $this->get_unit_markup( $uniq_id, $field_value ) );
-					$unit_hidden_input = sprintf( '<input class="input-unit-value" readonly name="%s" type="hidden" value="%s" />', $field_name, $field_value );
-					$suffix_markup     = $has_suffix ? sprintf( '<span class="input-suffix">%s</span>', $units[0] ) : $unit_markup;
-
-					$datalist_markup = '';
-					if ( $field->has_attribute( 'html_datalist' ) ) {
-
-						$datalist_id        = sprintf( '%s-datalist', $uniq_id );
-						$attributes['list'] = $datalist_id;
-
-						$datalist_markup = sprintf( '<datalist id="%s">', $datalist_id );
-						$datalist_items  = $field->get_attribute( 'html_datalist' );
-						$is_numeric      = wp_is_numeric_array( $datalist_items );
-						foreach ( $datalist_items as $value => $label ) {
-							if ( $is_numeric ) {
-								$datalist_markup .= sprintf( '<option value="%s"></option>', $label );
-							} else {
-								$datalist_markup .= sprintf( '<option value="%s" label="%s"></option>', $value, $label );
-							}
-						}
-						$datalist_markup .= '</datalist>';
-					}
-
-					$wrapper_classes = array(
-						'input-container',
-						'unit-input-container',
-						'has-suffix' => $has_suffix,
-					);
-
-					$tooltip_markup  = $field->has_attribute( 'tooltip' ) ? sprintf( '<span data-storepress-tooltip="%s"><span class="help-tooltip"></span></span>', esc_html( $field->get_attribute( 'tooltip' ) ) ) : '';
-					$required_markup = $field->has_attribute( 'required' ) ? '<span class="required">*</span>' : '';
-
-					$inputs[] = sprintf( '<ul %s class="input-wrapper unit-input-wrapper">', $conditional_attr );
-					$inputs[] = sprintf(
-						'<li class="group-field-label"><label for="%s"><span class="input-label-wrapper"><span class="input-label">%s</span> %s %s</span></label></li><li class="group-field-inputs"><span class="%s"><span class="input-field"><input %s /></span> %s %s</span>%s</li>',
-						esc_attr( $uniq_id ),
-						esc_html( $field_title ),
-						$required_markup,
-						$tooltip_markup,
-						esc_attr( $this->get_css_classes( $wrapper_classes ) ),
-						$this->get_html_attributes( $attributes, $field_attributes ),
-						$suffix_markup,
-						$unit_hidden_input,
-						$datalist_markup
-					);
-					$inputs[] = '</ul>';
-				} else {
-
-					$datalist_markup = '';
-					if ( $field->has_attribute( 'html_datalist' ) ) {
-
-						$datalist_id        = sprintf( '%s-datalist', $uniq_id );
-						$attributes['list'] = $datalist_id;
-
-						$datalist_markup = sprintf( '<datalist id="%s">', $datalist_id );
-						$datalist_items  = $field->get_attribute( 'html_datalist' );
-						$is_numeric      = wp_is_numeric_array( $datalist_items );
-						foreach ( $datalist_items as $value => $label ) {
-							if ( $is_numeric ) {
-								$datalist_markup .= sprintf( '<option value="%s"></option>', $label );
-							} else {
-								$datalist_markup .= sprintf( '<option value="%s" label="%s"></option>', $value, $label );
-							}
-						}
-						$datalist_markup .= '</datalist>';
-					}
-
-					$suffix_markup = $has_field_suffix ? sprintf( '<span class="input-suffix">%s</span>', $field_suffix ) : '';
-
-					$wrapper_classes = array(
-						'input-container',
-						'has-suffix' => $has_field_suffix,
-					);
-
-					$tooltip_markup  = $field->has_attribute( 'tooltip' ) ? sprintf( '<span data-storepress-tooltip="%s"><span class="help-tooltip"></span></span>', esc_html( $field->get_attribute( 'tooltip' ) ) ) : '';
-					$required_markup = $field->has_attribute( 'required' ) ? '<span class="required">*</span>' : '';
-
-					$inputs[] = sprintf( '<ul %s class="input-wrapper text-input-wrapper">', $conditional_attr );
-					$inputs[] = sprintf( '<li class="group-field-label"><label for="%s"><span class="input-label-wrapper"><span class="input-label">%s</span> %s %s</span></label></li><li class="group-field-inputs"><span class="%s"><span class="input-field"><input %s /></span> %s </span>%s</li>', esc_attr( $uniq_id ), esc_html( $field_title ), $required_markup, $tooltip_markup, esc_attr( $this->get_css_classes( $wrapper_classes ) ), $this->get_html_attributes( $attributes, $field_attributes ), $suffix_markup, $datalist_markup );
-					$inputs[] = '</ul>';
-				}
-			}
-
-			return sprintf( '<fieldset class="group-input-fields"><legend class="screen-reader-text">%s</legend>%s</fieldset>', esc_html( $group_title ), implode( '', $inputs ) );
 		}
 
 		// =====================================================================
@@ -2069,11 +1839,11 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 * Determines the appropriate JSON Schema primitive type based on the
 		 * field type and configuration.
 		 *
-		 * @since 1.0.0
-		 *
 		 * @return string The JSON Schema type: 'string', 'number', 'array', or 'object'.
 		 *
-		 * @see https://developer.wordpress.org/rest-api/extending-the-rest-api/schema/#primitive-types
+		 * @since 1.0.0
+		 *
+		 * @see   https://developer.wordpress.org/rest-api/extending-the-rest-api/schema/#primitive-types
 		 *
 		 * @example
 		 *          ```php
@@ -2112,10 +1882,9 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 					return $is_single ? 'string' : 'array';
 				case 'select2':
 				case 'select':
+				case 'select-woo':
 				case 'wc-enhanced-select':
 					return $is_multiple ? 'array' : 'string';
-				case 'group':
-					return 'object';
 			}
 
 			return 'string';
@@ -2131,16 +1900,15 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 * Main dispatcher method that calls the appropriate input rendering
 		 * method based on the field type.
 		 *
-		 * @since 1.0.0
-		 *
 		 * @return string The HTML input markup.
 		 *
-		 * @see Field::text_input() For text-type fields.
-		 * @see Field::textarea_input() For textarea fields.
-		 * @see Field::check_input() For checkbox/radio/toggle fields.
-		 * @see Field::select_input() For select fields.
-		 * @see Field::group_input() For group fields.
-		 * @see Field::custom_input() For custom field types.
+		 * @since   1.0.0
+		 *
+		 * @see     Field::text_input() For text-type fields.
+		 * @see     Field::textarea_input() For textarea fields.
+		 * @see     Field::check_input() For checkbox/radio/toggle fields.
+		 * @see     Field::select_input() For select fields.
+		 * @see     Field::custom_input() For custom field types.
 		 *
 		 * @example
 		 *          ```php
@@ -2152,7 +1920,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 *          - unit (number with unit selector)
 		 *          - color, number, small-text, tiny-text, large-text
 		 *          - radio, checkbox, toggle
-		 *          - select, select2, wc-enhanced-select
+		 *          - select, select2, wc-enhanced-select, select-woo
 		 *          - group
 		 *          - textarea
 		 *          - custom types (via custom_input)
@@ -2183,12 +1951,11 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 				case 'checkbox':
 				case 'toggle':
 					return $this->check_input();
+				case 'select-woo':
 				case 'select':
 				case 'select2':
 				case 'wc-enhanced-select':
 					return $this->select_input();
-				case 'group':
-					return $this->group_input();
 				case 'textarea':
 					return $this->textarea_input();
 				default:
@@ -2202,12 +1969,12 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 * Creates the HTML label element for the field, including required
 		 * indicator and tooltip if configured.
 		 *
-		 * @since 1.0.0
-		 *
 		 * @return string The HTML label markup.
 		 *
-		 * @see Field::get_tooltip_markup() For tooltip generation.
-		 * @see Field::get_required_markup() For required indicator.
+		 * @since 1.0.0
+		 *
+		 * @see   Field::get_tooltip_markup() For tooltip generation.
+		 * @see   Field::get_required_markup() For required indicator.
 		 *
 		 * @example
 		 *          ```php
@@ -2218,7 +1985,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		public function get_label_markup(): string {
 
 			$id             = $this->get_id();
-			$title          = sprintf( '<span class="input-label">%s</span>', $this->get_title() );
+			$title          = sprintf( '<span class="input-label">%s</span>', esc_html( $this->get_title() ) );
 			$type           = $this->get_type();
 			$tooltip_markup = $this->get_tooltip_markup();
 
@@ -2236,9 +2003,9 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 *
 		 * Creates the HTML paragraph element for the field description if configured.
 		 *
-		 * @since 1.0.0
-		 *
 		 * @return string The HTML description markup or empty string.
+		 *
+		 * @since 1.0.0
 		 *
 		 * @example
 		 *          ```php
@@ -2257,9 +2024,9 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 *
 		 * Creates the HTML span element for displaying a tooltip if configured.
 		 *
-		 * @since 1.0.0
-		 *
 		 * @return string The HTML tooltip markup or empty string.
+		 *
+		 * @since 1.0.0
 		 *
 		 * @example
 		 *          ```php
@@ -2276,9 +2043,9 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 *
 		 * Creates the HTML span element showing the required asterisk if field is required.
 		 *
-		 * @since 1.0.0
-		 *
 		 * @return string The HTML required indicator or empty string.
+		 *
+		 * @since 1.0.0
 		 *
 		 * @example
 		 *          ```php
@@ -2295,11 +2062,11 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 *
 		 * Creates the HTML5 datalist element for autocomplete suggestions if configured.
 		 *
-		 * @since 1.0.0
-		 *
 		 * @return string The HTML datalist markup or empty string.
 		 *
-		 * @see Field::get_datalist_id() For the datalist ID.
+		 * @since 1.0.0
+		 *
+		 * @see   Field::get_datalist_id() For the datalist ID.
 		 *
 		 * @example
 		 *          ```php
@@ -2324,9 +2091,9 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 				$is_numeric      = wp_is_numeric_array( $datalist_attributes );
 				foreach ( $datalist_attributes as $value => $label ) {
 					if ( $is_numeric ) {
-						$datalist_markup .= sprintf( '<option value="%s"></option>', $label );
+						$datalist_markup .= sprintf( '<option value="%s"></option>', esc_attr( $label ) );
 					} else {
-						$datalist_markup .= sprintf( '<option value="%s" label="%s"></option>', $value, $label );
+						$datalist_markup .= sprintf( '<option value="%s" label="%s"></option>', esc_attr( (string) $value ), esc_attr( $label ) );
 					}
 				}
 				$datalist_markup .= '</datalist>';
@@ -2341,9 +2108,9 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 * Returns HTML attributes for conditional field visibility based on
 		 * other field values.
 		 *
-		 * @since 1.0.0
-		 *
 		 * @return array<string, mixed> Conditional attributes array or empty array.
+		 *
+		 * @since 1.0.0
 		 *
 		 * @example
 		 *          ```php
@@ -2376,15 +2143,15 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 		 * Generates the full table row HTML for the field including label,
 		 * input, datalist, description, and conditional attributes.
 		 *
-		 * @since 1.0.0
-		 *
 		 * @return string The complete HTML table row markup for the field.
 		 *
-		 * @see Field::get_label_markup() For label generation.
-		 * @see Field::get_input_markup() For input generation.
-		 * @see Field::get_description_markup() For description generation.
-		 * @see Field::get_datalist_markup() For datalist generation.
-		 * @see Field::conditional_attribute() For conditional display.
+		 * @since   1.0.0
+		 *
+		 * @see     Field::get_label_markup() For label generation.
+		 * @see     Field::get_input_markup() For input generation.
+		 * @see     Field::get_description_markup() For description generation.
+		 * @see     Field::get_datalist_markup() For datalist generation.
+		 * @see     Field::conditional_attribute() For conditional display.
 		 *
 		 * @example
 		 *          ```php
@@ -2432,28 +2199,10 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Settings\Field' )
 				$column_data_attrs['colspan'] = '2';
 				$column_data_attrs['class']   = 'td-full';
 
-				return sprintf(
-					'%s<td %s>%s %s %s</td>%s',
-					$row_markup_start,
-					$this->get_html_attributes( $data_tag_attrs, $column_data_attrs ),
-					$input,
-					$datalist,
-					$description,
-					$row_markup_end
-				);
+				return sprintf( '%s<td %s>%s %s %s</td>%s', $row_markup_start, $this->get_html_attributes( $data_tag_attrs, $column_data_attrs ), $input, $datalist, $description, $row_markup_end );
 			}
 
-			return sprintf(
-				'%s<th scope="row" %s>%s</th><td %s>%s %s %s</td>%s',
-				$row_markup_start,
-				$this->get_html_attributes( $data_tag_attrs ),
-				$label,
-				$this->get_html_attributes( $column_data_attrs ),
-				$input,
-				$datalist,
-				$description,
-				$row_markup_end
-			);
+			return sprintf( '%s<th scope="row" %s>%s</th><td %s>%s %s %s</td>%s', $row_markup_start, $this->get_html_attributes( $data_tag_attrs ), $label, $this->get_html_attributes( $column_data_attrs ), $input, $datalist, $description, $row_markup_end );
 		}
 	}
 }

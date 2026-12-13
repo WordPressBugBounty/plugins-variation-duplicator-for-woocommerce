@@ -47,10 +47,6 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractProPluginInCompat
 	 *
 	 * @name AbstractProPluginInCompatibility
 	 *
-	 * @phpstan-use HelperMethodsTrait<AbstractProPluginInCompatibility>
-	 * @phpstan-use PluginCommonTrait<AbstractProPluginInCompatibility>
-	 * @phpstan-use MethodShouldImplementTrait<AbstractProPluginInCompatibility>
-	 *
 	 * @see   HelperMethodsTrait For helper utility methods.
 	 * @see   PluginCommonTrait For plugin-related methods.
 	 *
@@ -72,7 +68,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractProPluginInCompat
 		 * Stores the plugin header data retrieved via get_plugin_data() to avoid
 		 * repeated file reads.
 		 *
-		 * @var array<string, mixed> Plugin header data array.
+		 * @var array<array-key, mixed> Plugin header data array.
 		 *
 		 * @since 1.0.0
 		 */
@@ -344,7 +340,12 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractProPluginInCompat
 				return;
 			}
 
+			if ( ! $wp_list_table instanceof \WP_List_Table ) {
+				return;
+			}
+
 			$columns_count = $wp_list_table->get_column_count();
+
 			$update_notice = $this->get_notice_content();
 			?>
 				<tr class="plugin-update-tr update">

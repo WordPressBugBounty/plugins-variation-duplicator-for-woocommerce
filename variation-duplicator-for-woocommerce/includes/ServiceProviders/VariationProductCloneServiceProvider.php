@@ -20,26 +20,19 @@
 	use StorePress\AdminUtils\Abstracts\AbstractServiceProvider;
 	use StorePress\AdminUtils\Traits\SingletonTrait;
 	use StorePress\VariationDuplicator\Features\VariationProductClone;
-	use StorePress\VariationDuplicator\Traits\UtilityHelperTrait;
+	use StorePress\VariationDuplicator\Traits\PluginUtilityTrait;
 
 	/**
-	 * Service provider for the Blocks feature.
+	 * Registers and boots all plugin service providers.
 	 *
-	 * Registers and boots the {@see Blocks} service into the DI container.
+	 * @name VariationProductCloneServiceProvider
 	 *
-	 * @name    VariationProductCloneServiceProvider
-	 * @package StorePress/VariationDuplicator
-	 * @since   2.0.0
-	 *
-	 * @phpstan-use SingletonTrait<VariationProductCloneServiceProvider>
-	 *
-	 * @example VariationCloneServiceProvider::instance()->register();
-	 * @example VariationCloneServiceProvider::instance()->boot();
+	 * @phpstan-consistent-constructor
 	 */
 class VariationProductCloneServiceProvider extends AbstractServiceProvider {
 
 	use SingletonTrait;
-	use UtilityHelperTrait;
+	use PluginUtilityTrait;
 
 	// =====================================================================
 	// Service Lifecycle Methods

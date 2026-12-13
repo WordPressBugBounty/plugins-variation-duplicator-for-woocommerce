@@ -1,5 +1,19 @@
 *** Duplicate Variations for WooCommerce ***
 
+13-12-2026 - version 4.0.0
+
+* Breaking: Removed WooCommerce Additional Variation Images compatibility, variation galleries now use WooCommerce core
+* Breaking: Renamed VariationImageClone class to VariationGalleryClone and removed format_attribute_summary() function
+* Add: WordPress 7.2+ compatibility
+* Add: WooCommerce 11.3+ compatibility
+* Add: Copy variation gallery images when setting variation images FROM / TO other variations
+* Add: `woo_variation_duplicator_gallery_image_ids` filter and `woo_variation_duplicator_form` action
+* Fix: Compatibility module loading issue
+* Fix: Deactivation feedback submission error
+* Security: Added permission check when copying variation images
+* Update: Stricter input validation and type safety
+* Update: Optimize legacy meta synchronization
+
 10-05-2026 - version 3.0.0
 
 * Add: WordPress 6.9+ compatibility

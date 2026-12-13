@@ -10,12 +10,15 @@
 	 * @version    1.0.0
 	 */
 
+declare( strict_types=1 );
+
 	namespace StorePress\VariationDuplicator;
 
 	use Automattic\WooCommerce\Utilities\FeaturesUtil;
+	use StorePress\VariationDuplicator\Containers\Container;
 	use StorePress\VariationDuplicator\ServiceProviders\BackendServiceProvider;
 	use StorePress\VariationDuplicator\ServiceProviders\VariationProductCloneServiceProvider;
-	use StorePress\VariationDuplicator\ServiceProviders\VariationImageCloneServiceProvider;
+	use StorePress\VariationDuplicator\ServiceProviders\VariationGalleryCloneServiceProvider;
 	use StorePress\VariationDuplicator\ServiceProviders\DeactivationServiceProvider;
 	use StorePress\VariationDuplicator\ServiceProviders\ServiceProviders;
 
@@ -23,42 +26,33 @@
 
 
 	/**
-	 * Main plugin bootstrap class.
+	 * Class Plugin.
 	 *
-	 * Manages autoloading, WordPress hook registration, and service provider
-	 * bootstrapping for the Variatio Duplicator For WooCommerce plugin.
+	 * @name Plugin
 	 *
-	 * @name    Plugin
-	 * @package StorePress/Variation_Duplicator_For_WooCommerce
-	 * @since   1.0.0
-	 *
-	 * @example Plugin::instance();
-	 * @example Plugin::instance()->get_plugin_file();
+	 * @phpstan-consistent-constructor
 	 */
 class Plugin {
 
 	/**
-	 * Absolute path to the main plugin file.
+	 * Returns the singleton instance.
 	 *
-	 * @since 1.0.0
-	 * @var   string
-	 */
-	protected string $plugin_file;
-
-	// =====================================================================
-	// Service Lifecycle Methods
-	// =====================================================================
-
-	/**
-	 * Returns the singleton Plugin instance, creating it on first call.
-	 *
-	 * @return static
-	 * @since  1.0.0
+	 * @return self
+	 * @since 0.0.1
 	 */
 	public static function instance(): self {
-		static $instance = null;
+		/**
+		 * Static instances.
+		 *
+		 * @var array<string, static> $instances
+		 */
+		static $instances = array();
 
-		return $instance ??= new self();
+		if ( ! isset( $instances[ static::class ] ) ) {
+			$instances[ static::class ] = new static();
+		}
+
+		return $instances[ static::class ];
 	}
 
 	/**
@@ -75,7 +69,7 @@ class Plugin {
 		$this->init();
 
 		/**
-		 * Fires after the Variatio Dduplicator For WooCommerce plugin has fully loaded.
+		 * Fires after the Variatio Duplicator For WooCommerce plugin has fully loaded.
 		 *
 		 * @param Plugin $instance The plugin instance.
 		 *
@@ -93,9 +87,9 @@ class Plugin {
 	 */
 	public function includes(): void {
 
-		require_once __DIR__ . '/functions.php';
+		require_once untrailingslashit( plugin_dir_path( __DIR__ ) ) . '/includes/functions.php';
 
-		$vendor_path = untrailingslashit( plugin_dir_path( $this->get_plugin_file() ) ) . '/vendor';
+		$vendor_path = untrailingslashit( plugin_dir_path( __DIR__ ) ) . '/vendor';
 
 		if ( file_exists( $vendor_path . '/autoload_packages.php' ) ) {
 			require_once $vendor_path . '/autoload_packages.php';
@@ -129,14 +123,22 @@ class Plugin {
 	// =====================================================================
 
 	/**
-	 * Returns the absolute path to the main plugin file.
+	 * Returns the absolute path to the plugin main file.
 	 *
-	 * @return  string
-	 * @since   1.0.0
-	 * @example Plugin::instance()->get_plugin_file(); // '/path/to/variation-duplicator-for-woocommerce.php'
+	 * @return string
+	 * @since 1.0.0
 	 */
 	public function get_plugin_file(): string {
 		return get_plugin_file();
+	}
+
+	/**
+	 * Get container.
+	 *
+	 * @return Container
+	 */
+	public function get_container(): Container {
+		return get_container();
 	}
 
 	// =====================================================================
@@ -155,18 +157,17 @@ class Plugin {
 		return array(
 			BackendServiceProvider::class,
 			VariationProductCloneServiceProvider::class,
-			VariationImageCloneServiceProvider::class,
+			VariationGalleryCloneServiceProvider::class,
 			DeactivationServiceProvider::class,
 		);
 	}
 
 	/**
-	 * Instantiates and returns the ServiceProviders runner.
+	 * Boots all registered service providers.
 	 *
-	 * @return  ServiceProviders
-	 * @since   1.0.0
-	 * @see     get_service_providers()
-	 * @example Plugin::instance()->service_providers();
+	 * @return ServiceProviders
+	 * @since 0.0.1
+	 * @see   ServiceProviders::instance()
 	 */
 	public function service_providers(): ServiceProviders {
 		return ServiceProviders::instance( $this->get_service_providers() );

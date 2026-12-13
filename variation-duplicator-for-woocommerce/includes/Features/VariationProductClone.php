@@ -1,33 +1,37 @@
 <?php
-	/**
-	 * Variation Product Clone
-	 *
-	 * @package    StorePress/VariationDuplicator
-	 * @since      1.0.0
-	 * @version    1.0.0
-	 */
+/**
+ * Variation Product Clone
+ *
+ * @package    StorePress/VariationDuplicator
+ * @since      1.0.0
+ * @version    1.0.0
+ */
 
-	namespace StorePress\VariationDuplicator\Features;
+declare( strict_types=1 );
 
-	use Automattic\WooCommerce\Enums\ProductType;
-	use Automattic\WooCommerce\Internal\CostOfGoodsSold\CostOfGoodsSoldController;
-	use Automattic\WooCommerce\Internal\DependencyManagement\ContainerException;
-	use StorePress\AdminUtils\Traits\SingletonTrait;
-	use WC_Product;
-	use WP_Post;
+namespace StorePress\VariationDuplicator\Features;
 
-	defined( 'ABSPATH' ) || die( 'Keep Silent' );
+use Automattic\WooCommerce\Enums\ProductType;
+use Automattic\WooCommerce\Internal\CostOfGoodsSold\CostOfGoodsSoldController;
+use Automattic\WooCommerce\Internal\DependencyManagement\ContainerException;
+use StorePress\AdminUtils\Traits\SingletonTrait;
+use StorePress\VariationDuplicator\Traits\PluginUtilityTrait;
+use WC_Product;
+use WC_Product_Variation;
+use WP_Post;
 
-	/**
-	 * Variation Product Clone Class.
-	 *
-	 * @name VariationProductClone
-	 *
-	 * @package    StorePress/Variation_Duplicator_For_WooCommerce
-	 * @since      1.0.0
-	 */
+defined( 'ABSPATH' ) || die( 'Keep Silent' );
+
+/**
+ * VariationProductClone Class.
+ *
+ * @name  VariationProductClone
+ * @since 1.0.0
+ * @phpstan-consistent-constructor
+ */
 class VariationProductClone {
 	use SingletonTrait;
+	use PluginUtilityTrait;
 
 	/**
 	 * Loads hooks.
@@ -36,7 +40,7 @@ class VariationProductClone {
 	 *
 	 * @see   hooks()
 	 */
-	public function __construct() {
+	protected function __construct() {
 		$this->hooks();
 
 		/**
@@ -72,14 +76,18 @@ class VariationProductClone {
 		$results      = get_transient( 'woo_variation_duplicator_cloned_ids' );
 		$limit_exceed = get_transient( 'woo_variation_duplicator_exceed_clone_limit' );
 
-		if ( $results ) {
+		if ( is_array( $results ) && count( $results ) > 0 ) {
+			$results = wp_parse_id_list( $results );
+			$encoded = wp_json_encode( $results );
+			$encoded = false === $encoded ? '' : $encoded;
+
 			/* translators: %s: Variation IDs */
 			$message = sprintf( esc_html__( 'Variation: #%s cloned.', 'variation-duplicator-for-woocommerce' ), implode( ', #', $results ) );
-			printf( '<div class="inline notice variation-duplicator-for-woocommerce-notice" data-duplicated-ids="%s"><p>%s</p></div>', esc_attr( wp_json_encode( $results ) ), wp_kses_post( $message ) );
+			printf( '<div class="inline notice variation-duplicator-for-woocommerce-notice" data-duplicated-ids="%s"><p>%s</p></div>', esc_attr( $encoded ), wp_kses_post( $message ) );
 			delete_transient( 'woo_variation_duplicator_cloned_ids' );
 		}
 
-		if ( $limit_exceed ) {
+		if ( is_numeric( $limit_exceed ) && 1 === absint( $limit_exceed ) ) {
 			printf( '<div class="inline notice variation-duplicator-for-woocommerce-notice error"><p>%s</p></div>', esc_html__( 'Variation clone limit exceed.', 'variation-duplicator-for-woocommerce' ) );
 			delete_transient( 'woo_variation_duplicator_exceed_clone_limit' );
 		}
@@ -94,44 +102,6 @@ class VariationProductClone {
 		printf( '<button id="variation-duplicator-for-woocommerce-action-button" disabled type="button" class="button">%s</button>', esc_html__( 'Bulk duplicate', 'variation-duplicator-for-woocommerce' ) );
 	}
 
-
-	/**
-	 * Get the Cost of Goods Sold value for a product (0 if it's null), return null if the Cost of Goods Sold feature is disabled.
-	 *
-	 * @param WC_Product $product_object Product object.
-	 *
-	 * @return float|null Cost of the product, or null.
-	 * @throws ContainerException Error when resolving the class to an object instance, or class not found.
-	 * @see \WC_AJAX::base_cost_or_null()
-	 */
-	public static function base_cost_or_null( WC_Product $product_object ): ?float {
-		return wc_get_container()->get( CostOfGoodsSoldController::class )->feature_is_enabled() ? ( $product_object->get_cogs_value() ?? 0 ) : null;
-	}
-
-	// phpcs:disable Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed
-
-	/**
-	 * Render a variation editor.
-	 *
-	 * NOTE! Do NOT remove the apparently unused function arguments.
-	 * These are actually used inside the included html-variation-admin template.
-	 *
-	 * @param WC_Product $product_object   Parent product of the variation being edited.
-	 * @param WC_Product $variation_object Variation being edited.
-	 * @param int        $loop             Index of the variation being rendered.
-	 * @param float|null $base_cost        Default cost for variations, null if the Cost of Goods Sold feature is disabled.
-	 *
-	 * @return void
-	 * @see \WC_AJAX::render_variation_html()
-	 */
-	public static function render_variation_html( WC_Product $product_object, WC_Product $variation_object, int $loop, ?float $base_cost = null ): void {
-		$variation_id   = $variation_object->get_id();
-		$variation      = get_post( $variation_id );
-		$variation_data = array_merge( get_post_custom( $variation_id ), wc_get_product_variation_attributes( $variation_id ) ); // kept for BW compatibility.
-		include dirname( WC_PLUGIN_FILE ) . '/includes/admin/meta-boxes/views/html-variation-admin.php';
-	}
-	// phpcs:enable Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed
-
 	/**
 	 * Load variations.
 	 *
@@ -144,24 +114,39 @@ class VariationProductClone {
 
 		check_ajax_referer( 'load-variations', 'security' );
 
-		if ( ! current_user_can( 'edit_products' ) ) { // phpcs:ignore WordPress.WP.Capabilities.Unknown
-			wp_die();
+		if ( ! isset( $_POST['product_id'] ) ) {
+			wp_die( - 1 );
 		}
 
-		if ( ! isset( $_POST['product_id'] ) ) {
-			wp_die();
+		$product_id = is_numeric( $_POST['product_id'] ) ? absint( $_POST['product_id'] ) : 0;
+
+		if ( 0 === $product_id ) {
+			wp_die( - 1 );
+		}
+
+		if ( ! current_user_can( 'edit_product', $product_id ) ) {
+			wp_die( - 1 );
 		}
 
 		// Set $post global so its available, like within the admin screens.
 		global $post;
 
 		$loop           = 0;
-		$product_id     = absint( $_POST['product_id'] );
 		$post           = get_post( $product_id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 		$product_object = wc_get_product( $product_id );
-		$per_page       = ! empty( $_POST['per_page'] ) ? absint( $_POST['per_page'] ) : 10;
-		$page           = ! empty( $_POST['page'] ) ? absint( $_POST['page'] ) : 1;
-		$variations     = wc_get_products(
+
+
+		if ( ! $product_object ) {
+			wp_die( - 1 );
+		}
+
+		if ( ! $post ) {
+			wp_die( - 1 );
+		}
+
+		$per_page   = ! empty( $_POST['per_page'] ) && is_numeric( $_POST['per_page'] ) ? absint( $_POST['per_page'] ) : 10;
+		$page       = ! empty( $_POST['page'] ) && is_numeric( $_POST['page'] ) ? absint( $_POST['page'] ) : 1;
+		$variations = wc_get_products(
 			array(
 				'status'  => array( 'private', 'publish' ),
 				'type'    => ProductType::VARIATION, // Product type: variation.
@@ -176,12 +161,18 @@ class VariationProductClone {
 			)
 		);
 
-		if ( $variations ) {
+		if ( is_array( $variations ) && count( $variations ) > 0 ) {
+			/**
+			 * Queried with type "variation" and return "objects", so every item is a variation object.
+			 *
+			 * @var WC_Product_Variation[] $variations
+			 */
+
 			/**
 			 * Action after variations are loaded.
 			 *
 			 * @param WC_Product $product_object Product object.
-			 * @param array      $variations     Variations array.
+			 * @param WC_Product_Variation[] $variations Variations array.
 			 *
 			 * @since 1.0.0
 			 */
@@ -200,6 +191,42 @@ class VariationProductClone {
 	}
 
 	/**
+	 * Get the Cost of Goods Sold value for a product (0 if it's null), return null if the Cost of Goods Sold feature is disabled.
+	 *
+	 * @param WC_Product $product_object Product object.
+	 *
+	 * @return float|null Cost of the product, or null.
+	 * @throws ContainerException Error when resolving the class to an object instance, or class not found.
+	 * @see \WC_AJAX::base_cost_or_null()
+	 */
+	public static function base_cost_or_null( WC_Product $product_object ): ?float {
+		return wc_get_container()->get( CostOfGoodsSoldController::class )->feature_is_enabled() ? ( $product_object->get_cogs_value() ?? 0 ) : null;
+	}
+
+	/**
+	 * Render a variation editor.
+	 *
+	 * @NOTE: DO NOT REMOVE THE APPARENTLY UNUSED FUNCTION ARGUMENTS.
+	 * THESE ARE ACTUALLY USED INSIDE THE INCLUDED HTML-VARIATION-ADMIN TEMPLATE.
+	 *
+	 * @param WC_Product $product_object Parent product of the variation being edited.
+	 * @param WC_Product $variation_object Variation being edited.
+	 * @param int        $loop Index of the variation being rendered.
+	 * @param float|null $base_cost Default cost for variations, null if the Cost of Goods Sold feature is disabled.
+	 *
+	 * @return void
+	 * @see \WC_AJAX::render_variation_html()
+	 */
+	public static function render_variation_html( WC_Product $product_object, WC_Product $variation_object, int $loop, ?float $base_cost = null ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed
+		$variation_id   = $variation_object->get_id();
+		$variation      = get_post( $variation_id );
+		$post_custom    = get_post_custom( $variation_id );
+		$post_custom    = is_array( $post_custom ) ? $post_custom : array();
+		$variation_data = array_merge( $post_custom, wc_get_product_variation_attributes( $variation_id ) ); // kept for BW compatibility.
+		include dirname( WC_PLUGIN_FILE ) . '/includes/admin/meta-boxes/views/html-variation-admin.php';
+	}
+
+	/**
 	 * Add checkbox.
 	 *
 	 * @param WP_Post $variation Variation.
@@ -210,7 +237,7 @@ class VariationProductClone {
 		/**
 		 * Filter to disable variation clone checkbox.
 		 *
-		 * @param bool    $disable   Whether to disable.
+		 * @param bool $disable Whether to disable.
 		 * @param WP_Post $variation Variation object.
 		 *
 		 * @since 1.0.0
@@ -245,15 +272,15 @@ class VariationProductClone {
 	/**
 	 * Clone variations.
 	 *
-	 * @param string               $bulk_action Bulk action.
-	 * @param array<string, mixed> $data        Data.
-	 * @param int                  $product_id  Product ID.
-	 * @param WP_Post[]            $_variations Variations.
+	 * @param string                                                    $bulk_action Bulk action.
+	 * @param array{ items: numeric[], times: numeric, exceed: string } $data Data.
+	 * @param int                                                       $product_id Product ID.
+	 * @param WP_Post[]                                                 $_variations Variations.
 	 *
 	 * @return void
 	 */
 	public function clone( string $bulk_action, array $data, int $product_id, array $_variations ): void {
-		if ( 'woo_variation_duplicate' === $bulk_action && ! empty( $data['items'] ) ) {
+		if ( 'woo_variation_duplicate' === $bulk_action && ! $this->is_empty_array( $data['items'] ) ) {
 			$get_limit = absint( $data['times'] );
 			$exceed    = wc_string_to_bool( $data['exceed'] );
 
@@ -268,7 +295,7 @@ class VariationProductClone {
 			$times       = ( $get_limit > $clone_limit ) ? 1 : $get_limit;
 
 			if ( $exceed ) {
-				set_transient( 'woo_variation_duplicator_exceed_clone_limit', 1 );
+				set_transient( 'woo_variation_duplicator_exceed_clone_limit', 1, MINUTE_IN_SECONDS );
 			}
 
 			$variation_ids = array_map( 'absint', $data['items'] );
@@ -280,6 +307,11 @@ class VariationProductClone {
 					$variation_object = wc_get_product_object( 'variation', $variation_id );
 
 					$cloned_variation_object = wc_get_product_object( 'variation', $variation_id );
+
+					if ( ! $variation_object instanceof WC_Product_Variation || ! $cloned_variation_object instanceof WC_Product_Variation ) {
+						continue;
+					}
+
 					$cloned_variation_object->set_props( array( 'id' => 0 ) );
 					$cloned_variation_object->set_parent_id( $product_id );
 					$cloned_variation_id = $cloned_variation_object->save();
@@ -289,12 +321,12 @@ class VariationProductClone {
 					/**
 					 * Action during variation save.
 					 *
-					 * @param int        $cloned_variation_id     Cloned variation ID.
-					 * @param int        $variation_id            Original variation ID.
-					 * @param WC_Product $cloned_variation_object Cloned variation object.
-					 * @param WC_Product $variation_object        Original variation object.
-					 * @param int[]      $variation_ids           All variation IDs.
-					 * @param int        $i                       Current iteration.
+					 * @param int $cloned_variation_id Cloned variation ID.
+					 * @param int $variation_id Original variation ID.
+					 * @param WC_Product_Variation $cloned_variation_object Cloned variation object.
+					 * @param WC_Product_Variation $variation_object Original variation object.
+					 * @param int[] $variation_ids All variation IDs.
+					 * @param int $i Current iteration.
 					 *
 					 * @since 1.0.0
 					 */
@@ -305,17 +337,17 @@ class VariationProductClone {
 			/**
 			 * Action after all variations are saved.
 			 *
-			 * @param array     $variation_ids Variation IDs.
-			 * @param array     $cloned_ids    Cloned IDs.
-			 * @param int       $product_id    Product ID.
-			 * @param WP_Post[] $_variations   Variations.
+			 * @param int[] $variation_ids Variation IDs.
+			 * @param int[] $cloned_ids Cloned IDs.
+			 * @param int $product_id Product ID.
+			 * @param WP_Post[] $_variations Variations.
 			 *
 			 * @since 1.0.0
 			 */
 			do_action( 'woo_variation_duplicator_variation_saved', $variation_ids, $cloned_ids, $product_id, $_variations );
 			clean_post_cache( $product_id );
 
-			set_transient( 'woo_variation_duplicator_cloned_ids', $cloned_ids );
+			set_transient( 'woo_variation_duplicator_cloned_ids', $cloned_ids, MINUTE_IN_SECONDS );
 		}
 	}
 }

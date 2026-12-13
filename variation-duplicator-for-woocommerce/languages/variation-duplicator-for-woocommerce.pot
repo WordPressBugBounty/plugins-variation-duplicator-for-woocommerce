@@ -2,17 +2,18 @@
 # This file is distributed under the GPL v3 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Variation Duplicator for WooCommerce 3.0.0\n"
-"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/variation-duplicator-for-woocommerce\n"
-"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
-"Language-Team: LANGUAGE <LL@li.org>\n"
-"MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-05-10T11:09:52+00:00\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"X-Generator: WP-CLI 2.13.0-alpha\n"
+"POT-Creation-Date: 2026-12-13T13:32:55+00:00\n"
+"Project-Id-Version: StorePress Plugin 4.0.0\n"
+"Report-Msgid-Bugs-To: https://storepress.com/\n"
 "X-Domain: variation-duplicator-for-woocommerce\n"
+"X-Generator: WP-CLI 3.0.1\n"
+"language-team: LANGUAGE <EMAIL@ADDRESS>\n"
 
 #. Plugin Name of the plugin
 #: variation-duplicator-for-woocommerce.php:7
@@ -39,242 +40,199 @@ msgstr ""
 msgid "https://getwooplugins.com/"
 msgstr ""
 
-#: includes/Features/Backend.php:131
+#: includes/Features/Backend.php:126
 msgid "Action Required: Save or update the product before duplicating variations."
 msgstr ""
 
-#: includes/Features/Backend.php:132
+#: includes/Features/Backend.php:127
 msgid "Select a variation to duplicate."
 msgstr ""
 
 #. translators: %d: maximum number of clones allowed per variation
-#: includes/Features/Backend.php:134
+#: includes/Features/Backend.php:129
 #, php-format
 msgid ""
 "Set how many times each variation should clone. \n"
 "Default value is 1. Limit is %d."
 msgstr ""
 
-#: includes/Features/VariationImageClone.php:108
-msgid "Variation image cloned."
+#: includes/Features/VariationGalleryClone.php:112
+msgid "Variation gallery cloned."
 msgstr ""
 
 #. translators: %s: Variation IDs
-#: includes/Features/VariationProductClone.php:77
+#: includes/Features/VariationProductClone.php:85
 #, php-format
 msgid "Variation: #%s cloned."
 msgstr ""
 
-#: includes/Features/VariationProductClone.php:83
+#: includes/Features/VariationProductClone.php:91
 msgid "Variation clone limit exceed."
 msgstr ""
 
-#: includes/Features/VariationProductClone.php:94
+#: includes/Features/VariationProductClone.php:102
 msgid "Bulk duplicate"
 msgstr ""
 
-#: includes/Features/VariationProductClone.php:222
+#: includes/Features/VariationProductClone.php:249
 msgid "Duplicate"
 msgstr ""
 
-#: includes/Features/VariationProductClone.php:222
+#: includes/Features/VariationProductClone.php:249
 msgid "Save before duplicate"
 msgstr ""
 
-#: includes/Features/VariationProductClone.php:222
+#: includes/Features/VariationProductClone.php:249
 msgid "If you want to duplicate this variation you have to save this variation first."
 msgstr ""
 
-#: includes/Features/VariationProductClone.php:242
+#: includes/Features/VariationProductClone.php:269
 msgid "Duplicate variations"
 msgstr ""
 
-#: includes/Integrations/DeactivationFeedback.php:53
-msgid "QUICK FEEDBACK"
+#. translators: %s: Plugin name.
+#: includes/Integrations/DeactivationFeedback.php:43
+#, php-format
+msgid "QUICK FEEDBACK from %s"
 msgstr ""
 
-#: includes/Integrations/DeactivationFeedback.php:64
+#: includes/Integrations/DeactivationFeedback.php:53
 msgid "May we have a little info about why you are deactivating?"
 msgstr ""
 
-#: includes/Integrations/DeactivationFeedback.php:111
-#: includes/Integrations/DeactivationFeedback.php:116
-msgid "Send feedback & Deactivate"
+#: includes/Integrations/DeactivationFeedback.php:88
+#: includes/Integrations/DeactivationFeedback.php:93
+msgid "Send feedback &amp; Deactivate"
 msgstr ""
 
-#: includes/Integrations/DeactivationFeedback.php:117
+#: includes/Integrations/DeactivationFeedback.php:94
 msgid "Deactivate..."
 msgstr ""
 
-#: includes/Integrations/DeactivationFeedback.php:124
-msgid "Skip & Deactivate"
+#: includes/Integrations/DeactivationFeedback.php:101
+msgid "Skip &amp; Deactivate"
 msgstr ""
 
-#: includes/Integrations/DeactivationFeedback.php:145
-msgid "support ticket"
-msgstr ""
-
-#: includes/Integrations/DeactivationFeedback.php:146
-msgid "documentation"
-msgstr ""
-
-#: includes/Integrations/DeactivationFeedback.php:150
+#: includes/Integrations/DeactivationFeedback.php:122
 msgid "It's a temporary deactivation."
 msgstr ""
 
-#: includes/Integrations/DeactivationFeedback.php:154
+#: includes/Integrations/DeactivationFeedback.php:126
 msgid "I couldn't understand how to make it work."
 msgstr ""
 
-#: includes/Integrations/DeactivationFeedback.php:155
-msgid "On any variable product's \"Variations\" tab, tick the new \"Duplicate\" checkbox next to the variations you want to copy, click \"Bulk Duplicate,\" enter how many copies you need, and hit \"OK\" — the plugin instantly creates identical copies for you to tweak."
+#. translators: %s: Plugin name.
+#: includes/Integrations/DeactivationFeedback.php:128
+#, php-format
+msgid "Its Plugin %s."
 msgstr ""
 
-#: includes/Integrations/DeactivationFeedback.php:159
+#: includes/Integrations/DeactivationFeedback.php:132
+msgid "I no longer need the plugin."
+msgstr ""
+
+#: includes/Integrations/DeactivationFeedback.php:136
 msgid "I found a better plugin."
 msgstr ""
 
-#: includes/Integrations/DeactivationFeedback.php:161
-msgid "Would you mind sharing which plugin you switched to?"
+#: includes/Integrations/DeactivationFeedback.php:138
+msgid "Please let us know which one"
 msgstr ""
 
-#. translators: %s: 'broke my layout' wrapped in <strong>.
-#: includes/Integrations/DeactivationFeedback.php:166
-#, php-format
-msgid "The plugin %s or some functionality."
+#: includes/Integrations/DeactivationFeedback.php:143
+msgid "The plugin <strong>broke my layout</strong> or some functionality."
 msgstr ""
 
-#. translators: %s: 'broke my layout' wrapped in <strong>.
-#: includes/Integrations/DeactivationFeedback.php:166
-msgid "broke my layout"
+#: includes/Integrations/DeactivationFeedback.php:144
+msgid "<a target=\"_blank\" href=\"https://getwooplugins.com/tickets/\">Please open a support ticket</a>, we will fix it immediately."
 msgstr ""
 
-#. translators: %s: Support ticket link HTML.
-#: includes/Integrations/DeactivationFeedback.php:167
-#, php-format
-msgid "Sorry to hear the plugin is causing layout issues on your site! Could you please open a %s with details and a screenshot of the issue? We'd be happy to look into it and get it fixed for you as soon as possible."
+#: includes/Integrations/DeactivationFeedback.php:148
+msgid "I need someone to <strong>setup this plugin.</strong>"
 msgstr ""
 
-#. translators: %s: 'setup this plugin.' wrapped in <strong>.
-#: includes/Integrations/DeactivationFeedback.php:171
-#, php-format
-msgid "I need someone to %s"
-msgstr ""
-
-#. translators: %s: 'setup this plugin.' wrapped in <strong>.
-#: includes/Integrations/DeactivationFeedback.php:171
-msgid "setup this plugin."
-msgstr ""
-
-#: includes/Integrations/DeactivationFeedback.php:173
+#: includes/Integrations/DeactivationFeedback.php:150
 msgid "Your email address."
 msgstr ""
 
-#: includes/Integrations/DeactivationFeedback.php:176
-msgid "Happy to help you get set up! Please share your email address with us and our team will reach out shortly to walk you through the setup — completely free of charge."
+#: includes/Integrations/DeactivationFeedback.php:153
+msgid "Please provide your email address to contact with you <br>and help you to set up and configure this plugin."
 msgstr ""
 
-#. translators: %s: 'too complicated to configure.' wrapped in <strong>.
-#: includes/Integrations/DeactivationFeedback.php:180
-#, php-format
-msgid "The plugin is %s"
+#: includes/Integrations/DeactivationFeedback.php:157
+msgid "The plugin is <strong>too complicated to configure.</strong>"
 msgstr ""
 
-#. translators: %s: 'too complicated to configure.' wrapped in <strong>.
-#: includes/Integrations/DeactivationFeedback.php:180
-msgid "too complicated to configure."
+#: includes/Integrations/DeactivationFeedback.php:158
+msgid "<a target=\"_blank\" href=\"https://getwooplugins.com/documentation/woocommerce-variation-swatches/\">Have you checked our documentation?</a>."
 msgstr ""
 
-#. translators: %s: Documentation link HTML.
-#: includes/Integrations/DeactivationFeedback.php:181
-#, php-format
-msgid "Sorry to hear the configuration feels overwhelming! We've put together a step-by-step %1$s guide that covers everything in plain language — please give it a read first, and if anything is still unclear, just open a %2$s and we'll be glad to walk you through it personally."
-msgstr ""
-
-#: includes/Integrations/DeactivationFeedback.php:185
+#: includes/Integrations/DeactivationFeedback.php:162
 msgid "I need specific feature that you don't support."
 msgstr ""
 
-#: includes/Integrations/DeactivationFeedback.php:188
-msgid "Could you share the specific feature you're looking for? "
+#: includes/Integrations/DeactivationFeedback.php:165
+msgid "Please share with us."
 msgstr ""
 
-#: includes/Integrations/DeactivationFeedback.php:193
-msgid "This plugin isn't something I need at the moment."
-msgstr ""
-
-#: includes/Integrations/DeactivationFeedback.php:197
+#: includes/Integrations/DeactivationFeedback.php:170
 msgid "Other"
 msgstr ""
 
-#: includes/Integrations/DeactivationFeedback.php:199
-msgid "Could you please share the reason?"
+#: includes/Integrations/DeactivationFeedback.php:172
+msgid "Please share the reason"
+msgstr ""
+
+#: templates/html-variation-duplicator-form.php:40
+msgid "Copy Gallery From"
 msgstr ""
 
 #: templates/html-variation-duplicator-form.php:41
-msgid "Set image from another variation / from this product"
+msgid "Select the variation whose gallery images you want to reuse."
 msgstr ""
 
-#: templates/html-variation-duplicator-form.php:42
-msgid "Bring image from another variation, product gallery image or featured image of this product"
+#: templates/html-variation-duplicator-form.php:47
+msgid "Use This Gallery To"
 msgstr ""
 
 #: templates/html-variation-duplicator-form.php:48
-msgid "Set this image to other variation(s)"
+msgid "The selected variation(s) will get the same gallery images. Any images they already have will be replaced."
 msgstr ""
 
-#: templates/html-variation-duplicator-form.php:49
-msgid "Copy this variation image to other variation(s)"
+#: templates/html-variation-duplicator-form.php:63
+#: templates/html-variation-duplicator-form.php:68
+msgid "Parent / Variation Products:"
 msgstr ""
 
-#: templates/html-variation-duplicator-form.php:60
-#: templates/html-variation-duplicator-form.php:65
-msgid "Variation or Product ID:"
-msgstr ""
-
-#: templates/html-variation-duplicator-form.php:61
-#: templates/html-variation-duplicator-form.php:118
+#: templates/html-variation-duplicator-form.php:64
+#: templates/html-variation-duplicator-form.php:136
 msgid "See how it works"
 msgstr ""
 
-#: templates/html-variation-duplicator-form.php:75
-msgid "Product ID"
+#: templates/html-variation-duplicator-form.php:95
+msgid "Parent Product"
 msgstr ""
 
-#: templates/html-variation-duplicator-form.php:76
-#: templates/html-variation-duplicator-form.php:106
-msgid " - Have no image to clone"
+#: templates/html-variation-duplicator-form.php:102
+msgid "Variation Product"
 msgstr ""
 
-#: templates/html-variation-duplicator-form.php:76
-msgid " - Product Featured Image"
+#: templates/html-variation-duplicator-form.php:135
+msgid "Variations:"
 msgstr ""
 
-#: templates/html-variation-duplicator-form.php:83
-msgid "Product Gallery"
+#: templates/html-variation-duplicator-form.php:140
+msgid "Variation Products:"
 msgstr ""
 
-#: templates/html-variation-duplicator-form.php:86
-msgid "Product Gallery Image"
-msgstr ""
-
-#: templates/html-variation-duplicator-form.php:94
-msgid "Variation ID"
-msgstr ""
-
-#: templates/html-variation-duplicator-form.php:117
-#: templates/html-variation-duplicator-form.php:122
-msgid "Variation IDs:"
-msgstr ""
-
-#: templates/html-variation-duplicator-form.php:133
+#: templates/html-variation-duplicator-form.php:162
 msgid "Select all"
 msgstr ""
 
-#: templates/html-variation-duplicator-form.php:134
+#: templates/html-variation-duplicator-form.php:163
 msgid "Select none"
 msgstr ""
 
-#: templates/html-variation-duplicator-form.php:139
-msgid "Variation image not chosen. Please choose or upload a variation image first."
+#: templates/html-variation-duplicator-form.php:168
+msgid "Variation Gallery not set. Please add variation images first."
 msgstr ""

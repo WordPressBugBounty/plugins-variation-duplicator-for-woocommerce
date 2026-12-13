@@ -20,26 +20,18 @@
 	use StorePress\AdminUtils\Abstracts\AbstractServiceProvider;
 	use StorePress\AdminUtils\Traits\SingletonTrait;
 	use StorePress\VariationDuplicator\Features\Backend;
-	use StorePress\VariationDuplicator\Traits\UtilityHelperTrait;
+	use StorePress\VariationDuplicator\Traits\PluginUtilityTrait;
 
 	/**
-	 * Service provider for the Blocks feature.
+	 * Binds and boots the Blocks service.
 	 *
-	 * Registers and boots the {@see Blocks} service into the DI container.
-	 *
-	 * @name    BackendServiceProvider
-	 * @package StorePress/Variation_Duplicator_For_WooCommerce
-	 * @since   2.0.0
-	 *
-	 * @phpstan-use SingletonTrait<BackendServiceProvider>
-	 *
-	 * @example BackendServiceProvider::instance()->register();
-	 * @example BackendServiceProvider::instance()->boot();
+	 * @name BackendServiceProvider
+	 * @phpstan-consistent-constructor
 	 */
 class BackendServiceProvider extends AbstractServiceProvider {
 
 	use SingletonTrait;
-	use UtilityHelperTrait;
+	use PluginUtilityTrait;
 
 	// =====================================================================
 	// Service Lifecycle Methods

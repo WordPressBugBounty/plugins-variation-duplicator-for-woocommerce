@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInitfe6ea3281576a5af5d0358662ea1daea
+class ComposerStaticInitbad6c8a187c634fe43dd83ceb41ebe1e
 {
     public static $prefixLengthsPsr4 = array (
         'S' =>
@@ -52,6 +52,7 @@ class ComposerStaticInitfe6ea3281576a5af5d0358662ea1daea
         'Psr\\Container\\ContainerInterface' => __DIR__ . '/..' . '/psr/container/src/ContainerInterface.php',
         'Psr\\Container\\NotFoundExceptionInterface' => __DIR__ . '/..' . '/psr/container/src/NotFoundExceptionInterface.php',
         'StorePress\\AdminUtils\\Abstracts\\AbstractAdminMenu' => __DIR__ . '/..' . '/storepress/admin-utils/includes/Abstracts/AbstractAdminMenu.php',
+        'StorePress\\AdminUtils\\Abstracts\\AbstractCache' => __DIR__ . '/..' . '/storepress/admin-utils/includes/Abstracts/AbstractCache.php',
         'StorePress\\AdminUtils\\Abstracts\\AbstractDeactivationFeedback' => __DIR__ . '/..' . '/storepress/admin-utils/includes/Abstracts/AbstractDeactivationFeedback.php',
         'StorePress\\AdminUtils\\Abstracts\\AbstractDialog' => __DIR__ . '/..' . '/storepress/admin-utils/includes/Abstracts/AbstractDialog.php',
         'StorePress\\AdminUtils\\Abstracts\\AbstractProPluginInCompatibility' => __DIR__ . '/..' . '/storepress/admin-utils/includes/Abstracts/AbstractProPluginInCompatibility.php',
@@ -63,10 +64,11 @@ class ComposerStaticInitfe6ea3281576a5af5d0358662ea1daea
         'StorePress\\AdminUtils\\Factory\\RollbackFactory' => __DIR__ . '/..' . '/storepress/admin-utils/includes/Factory/RollbackFactory.php',
         'StorePress\\AdminUtils\\Factory\\SettingsFactory' => __DIR__ . '/..' . '/storepress/admin-utils/includes/Factory/SettingsFactory.php',
         'StorePress\\AdminUtils\\Factory\\UpdaterFactory' => __DIR__ . '/..' . '/storepress/admin-utils/includes/Factory/UpdaterFactory.php',
+        'StorePress\\AdminUtils\\Interfaces\\ServiceProviderInterface' => __DIR__ . '/..' . '/storepress/admin-utils/includes/Interfaces/ServiceProviderInterface.php',
         'StorePress\\AdminUtils\\ServiceContainers\\DependencyNotAvailableException' => __DIR__ . '/..' . '/storepress/admin-utils/includes/ServiceContainers/DependencyNotAvailableException.php',
         'StorePress\\AdminUtils\\ServiceContainers\\ServiceContainer' => __DIR__ . '/..' . '/storepress/admin-utils/includes/ServiceContainers/ServiceContainer.php',
+        'StorePress\\AdminUtils\\ServiceProviders\\ServiceProviderLoader' => __DIR__ . '/..' . '/storepress/admin-utils/includes/ServiceProviders/ServiceProviderLoader.php',
         'StorePress\\AdminUtils\\Services\\Internal\\DeactivationFeedback\\Dialog' => __DIR__ . '/..' . '/storepress/admin-utils/includes/Services/Internal/DeactivationFeedback/Dialog.php',
-        'StorePress\\AdminUtils\\Services\\Internal\\Settings\\API' => __DIR__ . '/..' . '/storepress/admin-utils/includes/Services/Internal/Settings/API.php',
         'StorePress\\AdminUtils\\Services\\Internal\\Settings\\Field' => __DIR__ . '/..' . '/storepress/admin-utils/includes/Services/Internal/Settings/Field.php',
         'StorePress\\AdminUtils\\Services\\Internal\\Settings\\Fields' => __DIR__ . '/..' . '/storepress/admin-utils/includes/Services/Internal/Settings/Fields.php',
         'StorePress\\AdminUtils\\Services\\Internal\\Settings\\Section' => __DIR__ . '/..' . '/storepress/admin-utils/includes/Services/Internal/Settings/Section.php',
@@ -80,26 +82,24 @@ class ComposerStaticInitfe6ea3281576a5af5d0358662ea1daea
         'StorePress\\AdminUtils\\Traits\\SingletonTrait' => __DIR__ . '/..' . '/storepress/admin-utils/includes/Traits/SingletonTrait.php',
         'StorePress\\VariationDuplicator\\Containers\\Container' => __DIR__ . '/../..' . '/includes/Containers/Container.php',
         'StorePress\\VariationDuplicator\\Features\\Backend' => __DIR__ . '/../..' . '/includes/Features/Backend.php',
-        'StorePress\\VariationDuplicator\\Features\\Compatibility' => __DIR__ . '/../..' . '/includes/Features/Compatibility.php',
-        'StorePress\\VariationDuplicator\\Features\\VariationImageClone' => __DIR__ . '/../..' . '/includes/Features/VariationImageClone.php',
+        'StorePress\\VariationDuplicator\\Features\\VariationGalleryClone' => __DIR__ . '/../..' . '/includes/Features/VariationGalleryClone.php',
         'StorePress\\VariationDuplicator\\Features\\VariationProductClone' => __DIR__ . '/../..' . '/includes/Features/VariationProductClone.php',
         'StorePress\\VariationDuplicator\\Integrations\\DeactivationFeedback' => __DIR__ . '/../..' . '/includes/Integrations/DeactivationFeedback.php',
         'StorePress\\VariationDuplicator\\Plugin' => __DIR__ . '/../..' . '/includes/Plugin.php',
         'StorePress\\VariationDuplicator\\ServiceProviders\\BackendServiceProvider' => __DIR__ . '/../..' . '/includes/ServiceProviders/BackendServiceProvider.php',
-        'StorePress\\VariationDuplicator\\ServiceProviders\\CompatibilityServiceProvider' => __DIR__ . '/../..' . '/includes/ServiceProviders/CompatibilityServiceProvider.php',
         'StorePress\\VariationDuplicator\\ServiceProviders\\DeactivationServiceProvider' => __DIR__ . '/../..' . '/includes/ServiceProviders/DeactivationServiceProvider.php',
         'StorePress\\VariationDuplicator\\ServiceProviders\\ServiceProviders' => __DIR__ . '/../..' . '/includes/ServiceProviders/ServiceProviders.php',
-        'StorePress\\VariationDuplicator\\ServiceProviders\\VariationImageCloneServiceProvider' => __DIR__ . '/../..' . '/includes/ServiceProviders/VariationImageCloneServiceProvider.php',
+        'StorePress\\VariationDuplicator\\ServiceProviders\\VariationGalleryCloneServiceProvider' => __DIR__ . '/../..' . '/includes/ServiceProviders/VariationGalleryCloneServiceProvider.php',
         'StorePress\\VariationDuplicator\\ServiceProviders\\VariationProductCloneServiceProvider' => __DIR__ . '/../..' . '/includes/ServiceProviders/VariationProductCloneServiceProvider.php',
-        'StorePress\\VariationDuplicator\\Traits\\UtilityHelperTrait' => __DIR__ . '/../..' . '/includes/Traits/UtilityHelperTrait.php',
+        'StorePress\\VariationDuplicator\\Traits\\PluginUtilityTrait' => __DIR__ . '/../..' . '/includes/Traits/PluginUtilityTrait.php',
     );
 
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInitfe6ea3281576a5af5d0358662ea1daea::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInitfe6ea3281576a5af5d0358662ea1daea::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInitfe6ea3281576a5af5d0358662ea1daea::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInitbad6c8a187c634fe43dd83ceb41ebe1e::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInitbad6c8a187c634fe43dd83ceb41ebe1e::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInitbad6c8a187c634fe43dd83ceb41ebe1e::$classMap;
 
         }, null, ClassLoader::class);
     }

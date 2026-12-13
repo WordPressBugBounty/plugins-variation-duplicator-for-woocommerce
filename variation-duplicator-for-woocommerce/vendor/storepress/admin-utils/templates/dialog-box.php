@@ -3,12 +3,12 @@
 	 * DialogBox Template File.
 	 *
 	 * @package StorePress/AdminUtils
-	 * @var AbstractDialog $this - Dialog Class Instance.
+	 * @var \StorePress\AdminUtils\Abstracts\AbstractDialog $this - Dialog Class Instance.
 	 * @since 1.0.0
 	 * @version 1.0.0
 	 */
 
-	use StorePress\AdminUtils\Abstracts\AbstractDialog;
+	declare( strict_types=1 );
 
 	defined( 'ABSPATH' ) || die( 'Keep Silent' );
 

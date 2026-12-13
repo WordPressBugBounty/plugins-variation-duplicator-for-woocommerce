@@ -20,22 +20,18 @@
 	use StorePress\AdminUtils\Abstracts\AbstractServiceProvider;
 	use StorePress\AdminUtils\Traits\SingletonTrait;
 	use StorePress\VariationDuplicator\Integrations\DeactivationFeedback;
-	use StorePress\VariationDuplicator\Traits\UtilityHelperTrait;
+	use StorePress\VariationDuplicator\Traits\PluginUtilityTrait;
 
 	/**
-	 * Plugin Service Provider Class.
-	 *
-	 * Extends AbstractServiceProvider to manage plugin-specific service registration
-	 * and bootstrapping. Uses the singleton pattern to ensure a single provider
-	 * instance manages all service lifecycle operations. Registers the Updater
-	 * service and handles its initialization during the boot phase.
+	 * Binds and boots the Blocks service.
 	 *
 	 * @name DeactivationServiceProvider
+	 * @phpstan-consistent-constructor
 	 */
 class DeactivationServiceProvider extends AbstractServiceProvider {
 
 	use SingletonTrait;
-	use UtilityHelperTrait;
+	use PluginUtilityTrait;
 
 	/**
 	 * Register services with the container.

@@ -25,11 +25,6 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractDeactivationFeedb
 	 * Base class for collecting user feedback on plugin deactivation.
 	 *
 	 * @name AbstractDeactivationFeedback
-	 *
-	 * @phpstan-use HelperMethodsTrait<AbstractDeactivationFeedback>
-	 * @phpstan-use PluginCommonTrait<AbstractDeactivationFeedback>
-	 * @phpstan-use MethodShouldImplementTrait<AbstractDeactivationFeedback>
-	 * @phpstan-use InternalPackageTrait<AbstractDeactivationFeedback>
 	 */
 	abstract class AbstractDeactivationFeedback {
 
@@ -83,7 +78,8 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractDeactivationFeedb
 		 *
 		 * @since 1.0.0
 		 */
-		public function init(): void {}
+		public function init(): void {
+		}
 
 		/**
 		 * Get the deactivation dialog title.
@@ -106,7 +102,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractDeactivationFeedb
 		/**
 		 * Get the plugin settings to include in the feedback payload.
 		 *
-		 * @return array<string, mixed>
+		 * @return array<array-key, mixed>
 		 *
 		 * @since 1.0.0
 		 */
@@ -123,8 +119,8 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractDeactivationFeedb
 		 *
 		 * @since 1.0.0
 		 *
-		 * @see self::loaded()
-		 * @see self::ajax_setup()
+		 * @see   self::loaded()
+		 * @see   self::ajax_setup()
 		 */
 		final public function hooks(): void {
 			// Uses 'current_screen' instead of 'admin_init' because
@@ -136,14 +132,34 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractDeactivationFeedb
 		}
 
 		/**
+		 * Plugin Slug for WordPress Plugin List Page.
+		 *
+		 * @return string
+		 * @see WP_Plugins_List_Table::single_row()
+		 */
+		public function get_plugin_slug_for_plugin_list(): string {
+			$plugin_data = $this->get_plugin_data();
+
+			$slug = $plugin_data['slug'] ?? null;
+
+			if ( is_string( $slug ) ) {
+				return $slug;
+			}
+
+			$name = $plugin_data['Name'] ?? '';
+
+			return is_string( $name ) ? sanitize_title( $name ) : '';
+		}
+
+		/**
 		 * Register the plugin-specific AJAX action for feedback submission.
 		 *
 		 * @return void
 		 *
 		 * @since 1.0.0
 		 *
-		 * @see self::ajax_action()
-		 * @see self::send_feedback()
+		 * @see   self::ajax_action()
+		 * @see   self::send_feedback()
 		 */
 		final public function ajax_setup(): void {
 			// Register plugin-specific AJAX action for handling deactivation feedback.
@@ -157,8 +173,8 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractDeactivationFeedb
 		 *
 		 * @since 1.0.0
 		 *
-		 * @see self::is_plugins_page()
-		 * @see self::enqueue_scripts()
+		 * @see   self::is_plugins_page()
+		 * @see   self::enqueue_scripts()
 		 */
 		final public function loaded(): void {
 
@@ -166,10 +182,23 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractDeactivationFeedb
 				return;
 			}
 
+			if ( ! $this->has_permission() ) {
+				return;
+			}
+
 			$this->get_factory()->create_dialog( $this );
 
 			// Enqueue scripts with priority 20 to ensure dependencies are loaded.
 			add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_scripts' ), 20 );
+		}
+
+		/**
+		 * User have permission for deactivation.
+		 *
+		 * @return bool
+		 */
+		public function has_permission(): bool {
+			return current_user_can( 'update_plugins' );
 		}
 
 		// =====================================================================
@@ -183,7 +212,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractDeactivationFeedb
 		 *
 		 * @since 1.0.0
 		 *
-		 * @see self::title()
+		 * @see   self::title()
 		 */
 		public function get_title(): string {
 			return $this->title();
@@ -196,7 +225,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractDeactivationFeedb
 		 *
 		 * @since 1.0.0
 		 *
-		 * @see self::api_url()
+		 * @see   self::api_url()
 		 */
 		public function get_api_url(): string {
 			return $this->api_url();
@@ -209,7 +238,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractDeactivationFeedb
 		/**
 		 * Get the dialog action buttons configuration.
 		 *
-		 * @return array<int, array{type: string, label: string, attributes: array<string, mixed>, spinner?: bool}>
+		 * @return array<array-key, array{type: string, label: string, attributes: array<array-key, mixed>, spinner?: bool}>
 		 *
 		 * @since 1.0.0
 		 */
@@ -256,7 +285,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractDeactivationFeedb
 		/**
 		 * Get the deactivation reasons configuration.
 		 *
-		 * @return array<string, array{title: string, message?: string, input?: array{placeholder: string, value?: string}}>
+		 * @return array<array-key, array{title: string, message?: string, input?: array{placeholder?: string, value?: string}}>
 		 *
 		 * @since 1.0.0
 		 */
@@ -302,11 +331,11 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractDeactivationFeedb
 		/**
 		 * Public accessor for plugin settings included in the feedback payload.
 		 *
-		 * @return array<string, mixed>
+		 * @return array<array-key, mixed>
 		 *
 		 * @since 1.0.0
 		 *
-		 * @see self::options()
+		 * @see   self::options()
 		 */
 		public function get_options(): array {
 			return $this->options();
@@ -349,16 +378,25 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractDeactivationFeedb
 
 			check_ajax_referer( $this->get_plugin_slug() );
 
+			if ( ! $this->has_permission() ) {
+				wp_send_json_error( array( 'message' => __( 'Sorry, you are not allowed to access this page.' ) ), 403 );
+			}
+
 			$reasons = $this->get_reasons();
 
-			$feedback_data = map_deep( $_POST['data'], 'sanitize_text_field' );
+			$feedback_data = map_deep( wp_unslash( $_POST['data'] ?? array() ), 'sanitize_text_field' );
 
 			/**
 			 * Feedback data shape.
 			 *
 			 * @var array{reason_type: string, reason_value: string} $feedback_data
 			 */
-			$reason_id = sanitize_title( $feedback_data['reason_type'] );
+			$reason_id = sanitize_title( $feedback_data['reason_type'] ?? '' );
+
+			// Check available reason.
+			if ( ! isset( $reasons[ $reason_id ] ) ) {
+				wp_send_json_error( array( 'message' => 'Invalid reason.' ), 400 );
+			}
 
 			// Skip API call for temporary deactivation - no feedback needed.
 			if ( 'temporary_deactivation' === $reason_id ) {
@@ -383,9 +421,10 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractDeactivationFeedb
 			$get_active_plugins         = (array) get_option( 'active_plugins', array() );
 			$get_network_active_plugins = (array) get_site_option( 'active_sitewide_plugins', array() );
 
-			$get_available_active_plugins = array_merge( $get_network_active_plugins, $get_active_plugins );
+			// 'active_plugins' is a list of basenames, 'active_sitewide_plugins' is keyed by basename with activation timestamps as values.
+			$get_available_active_plugins = array_merge( array_keys( $get_network_active_plugins ), array_values( $get_active_plugins ) );
 
-			foreach ( $get_available_active_plugins as $plugin ) {
+			foreach ( array_filter( $get_available_active_plugins, 'is_string' ) as $plugin ) {
 
 				// Skip Current Deactivating plugin info from list.
 				if ( $plugin_name === $plugin ) {
@@ -417,32 +456,32 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractDeactivationFeedb
 					'license_key'     => $this->license_key(),
 				),
 				'wordpress' => array(
-					'version'          => $wp['wp-core']['fields']['version']['value'],
-					'site_language'    => $wp['wp-core']['fields']['site_language']['value'],
-					'user_language'    => $wp['wp-core']['fields']['user_language']['value'],
-					'site_url'         => $wp['wp-core']['fields']['site_url']['value'],
-					'is_multisite'     => $this->string_to_boolean( $wp['wp-core']['fields']['multisite']['value'] ),
-					'environment_type' => $wp['wp-core']['fields']['environment_type']['value'],
+					'version'          => $this->get_debug_data_value( $wp, 'wp-core', 'version' ),
+					'site_language'    => $this->get_debug_data_value( $wp, 'wp-core', 'site_language' ),
+					'user_language'    => $this->get_debug_data_value( $wp, 'wp-core', 'user_language' ),
+					'site_url'         => $this->get_debug_data_value( $wp, 'wp-core', 'site_url' ),
+					'is_multisite'     => $this->string_to_boolean( $this->get_debug_data_value( $wp, 'wp-core', 'multisite' ) ),
+					'environment_type' => $this->get_debug_data_value( $wp, 'wp-core', 'environment_type' ),
 				),
 				'theme'     => array(
-					'name'           => $wp['wp-active-theme']['fields']['name']['value'],
-					'version'        => $wp['wp-active-theme']['fields']['version']['value'],
-					'author'         => $wp['wp-active-theme']['fields']['author']['value'],
-					'author_website' => $wp['wp-active-theme']['fields']['author_website']['value'],
-					'parent_theme'   => $wp['wp-active-theme']['fields']['parent_theme']['value'],
-					'theme_slug'     => basename( $wp['wp-active-theme']['fields']['theme_path']['value'] ),
+					'name'           => $this->get_debug_data_value( $wp, 'wp-active-theme', 'name' ),
+					'version'        => $this->get_debug_data_value( $wp, 'wp-active-theme', 'version' ),
+					'author'         => $this->get_debug_data_value( $wp, 'wp-active-theme', 'author' ),
+					'author_website' => $this->get_debug_data_value( $wp, 'wp-active-theme', 'author_website' ),
+					'parent_theme'   => $this->get_debug_data_value( $wp, 'wp-active-theme', 'parent_theme' ),
+					'theme_slug'     => basename( $this->get_debug_data_value( $wp, 'wp-active-theme', 'theme_path' ) ),
 				),
 				'plugins'   => $active_plugins,
 				'database'  => array(
-					'extension' => $wp['wp-database']['fields']['extension']['value'],
-					'version'   => $wp['wp-database']['fields']['server_version']['value'],
+					'extension' => $this->get_debug_data_value( $wp, 'wp-database', 'extension' ),
+					'version'   => $this->get_debug_data_value( $wp, 'wp-database', 'server_version' ),
 				),
 				'server'    => array(
-					'os'               => $wp['wp-server']['fields']['server_architecture']['value'],
-					'server'           => $wp['wp-server']['fields']['httpd_software']['value'],
-					'php'              => $wp['wp-server']['fields']['php_version']['value'],
-					'php_time_limit'   => $wp['wp-server']['fields']['time_limit']['value'],
-					'php_memory_limit' => $wp['wp-server']['fields']['memory_limit']['value'],
+					'os'               => $this->get_debug_data_value( $wp, 'wp-server', 'server_architecture' ),
+					'server'           => $this->get_debug_data_value( $wp, 'wp-server', 'httpd_software' ),
+					'php'              => $this->get_debug_data_value( $wp, 'wp-server', 'php_version' ),
+					'php_time_limit'   => $this->get_debug_data_value( $wp, 'wp-server', 'time_limit' ),
+					'php_memory_limit' => $this->get_debug_data_value( $wp, 'wp-server', 'memory_limit' ),
 				),
 			);
 
@@ -450,8 +489,8 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractDeactivationFeedb
 			$response = wp_remote_post(
 				esc_url_raw( $this->get_api_url() ),
 				array(
-					'sslverify' => false,
-					'body'      => $request_body,
+					'blocking' => false, // Fire and forget; don't wait for a response.
+					'body'     => $request_body,
 				)
 			);
 
@@ -463,13 +502,56 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractDeactivationFeedb
 		}
 
 		/**
+		 * Read a single field value from a site health debug data payload.
+		 *
+		 * Core types the payload as a plain array, so the section, its fields and the
+		 * field value are all checked before use. Values are display ready strings,
+		 * but a few are reported as numbers.
+		 *
+		 * @param array<array-key, mixed> $debug_data Payload from WP_Debug_Data::debug_data().
+		 * @param string                  $section    Section key, e.g. 'wp-core'.
+		 * @param string                  $field      Field key inside the section, e.g. 'version'.
+		 *
+		 * @return string Field value, or empty string when the field is missing or not a scalar.
+		 *
+		 * @since 3.9.0
+		 *
+		 * @see   self::send_feedback()
+		 * @see   \WP_Debug_Data::debug_data()
+		 */
+		private function get_debug_data_value( array $debug_data, string $section, string $field ): string {
+
+			$section_data = $debug_data[ $section ] ?? null;
+
+			if ( ! is_array( $section_data ) ) {
+				return '';
+			}
+
+			$fields = $section_data['fields'] ?? null;
+
+			if ( ! is_array( $fields ) ) {
+				return '';
+			}
+
+			$field_data = $fields[ $field ] ?? null;
+
+			if ( ! is_array( $field_data ) ) {
+				return '';
+			}
+
+			$value = $field_data['value'] ?? '';
+
+			return is_scalar( $value ) ? (string) $value : '';
+		}
+
+		/**
 		 * Generate the AJAX action name: `storepress_plugin_deactivate_{slug}`.
 		 *
 		 * @return string
 		 *
 		 * @since 1.0.0
 		 *
-		 * @see self::ajax_setup()
+		 * @see   self::ajax_setup()
 		 */
 		public function ajax_action(): string {
 			return sprintf( 'storepress_plugin_deactivate_%s', str_replace( '-', '_', $this->get_plugin_slug() ) );
@@ -486,8 +568,8 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractDeactivationFeedb
 		 *
 		 * @since 1.0.0
 		 *
-		 * @see self::get_dialog_id()
-		 * @see self::ajax_action()
+		 * @see   self::get_dialog_id()
+		 * @see   self::ajax_action()
 		 */
 		public function enqueue_scripts(): void {
 
@@ -495,13 +577,13 @@ if ( ! class_exists( '\StorePress\AdminUtils\Abstracts\AbstractDeactivationFeedb
 
 			wp_enqueue_script( 'wp-util' );
 			wp_enqueue_style( 'dashicons' );
-			$handle = $this->enqueue_package_scripts(
-				'deactivation'
-			);
+			$handle = $this->enqueue_package_scripts( 'deactivation' );
 
 			// Configuration passed to the JavaScript handler.
 			$options = array(
-				'slug'   => $this->get_plugin_slug(),
+				// WP Plugin List table generate slug from plugin name.
+				// So plugin slug as directory will not match and popup not open.
+				'slug'   => $this->get_plugin_slug_for_plugin_list(),
 				'name'   => $this->get_plugin_basename(),
 				'dialog' => sprintf( '#%s', $this->get_dialog_id() ),
 				'nonce'  => wp_create_nonce( $this->get_plugin_slug() ),

@@ -167,7 +167,25 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Updater\Rollback'
 		 *
 		 * Returns the localization strings defined in the parent updater class.
 		 *
-		 * @return array<string, string> The localized strings array.
+		 * @return array{
+		 *       license_key_empty_message: string,
+		 *       check_update_link_text: string,
+		 *       rollback_changelog_title: string,
+		 *       rollback_action_running: string,
+		 *       rollback_action_button: string,
+		 *       rollback_cancel_button: string,
+		 *       rollback_current_version: string,
+		 *       rollback_last_updated: string,
+		 *       rollback_view_changelog: string,
+		 *       rollback_page_title: string,
+		 *       rollback_link_text: string,
+		 *       rollback_failed: string,
+		 *       rollback_success: string,
+		 *       rollback_plugin_not_available: string,
+		 *       rollback_no_access: string,
+		 *       rollback_not_available: string,
+		 *       rollback_no_target_version: string
+		 *  } The localized strings array.
 		 *
 		 * @throws \WP_Exception If localize_strings() not overridden in parent.
 		 *
@@ -310,7 +328,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Updater\Rollback'
 		 *
 		 * @since 1.0.0
 		 */
-		public function handle_rollback(): void {
+		final public function handle_rollback(): void {
 
 			$status = array(
 				'currentVersion' => '',
@@ -323,12 +341,12 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Updater\Rollback'
 
 			check_ajax_referer( 'updates' );
 
-			$version = isset( $_POST['targetVersion'] ) ? sanitize_text_field( $_POST['targetVersion'] ) : '';
+			$version = ( isset( $_POST['targetVersion'] ) && is_string( $_POST['targetVersion'] ) ) ? sanitize_text_field( wp_unslash( $_POST['targetVersion'] ) ) : '';
 
 			$strings = $this->get_localize_strings();
 
 			// Check capability.
-			if ( ! current_user_can( 'update_plugins' ) ) {
+			if ( ! $this->has_capability() ) {
 				$status['message'] = esc_html( $strings['rollback_no_access'] );
 				wp_send_json_error( $status );
 			}
@@ -365,9 +383,25 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Updater\Rollback'
 				wp_send_json_error( $status );
 			}
 
+			/**
+			 * Plugin Info.
+			 *
+			 * @var array{versions:array<string, string>} $plugin_info
+			 */
+
 			$plugin_info = (array) $plugin_info;
 
-			$package = trim( $plugin_info['versions'][ $version ] );
+			$package = esc_url_raw( trim( $plugin_info['versions'][ $version ] ) );
+
+			// Production environment only allow HTTPS URL.
+			if ( $this->is_production_environment() ) {
+				$package = esc_url_raw( trim( $plugin_info['versions'][ $version ] ?? '' ), array( 'https' ) );
+			}
+
+			if ( $this->is_empty_string( $package ) ) {
+				$status['message'] = esc_html( $strings['rollback_failed'] );
+				wp_send_json_error( $status );
+			}
 
 			// Get Skin and Run Rollback.
 			$skin   = $this->get_factory()->get_upgrader_skin();
@@ -398,7 +432,7 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Updater\Rollback'
 				global $wp_filesystem;
 
 				$status['errorCode'] = 'unable_to_connect_to_filesystem';
-				$status['message']   = __( 'Unable to connect to the filesystem. Please confirm your credentials.' );
+				$status['message']   = esc_html__( 'Unable to connect to the filesystem. Please confirm your credentials.' );
 
 				// Pass through the error from WP_Filesystem if one was raised.
 				if ( $wp_filesystem instanceof \WP_Filesystem_Base && is_wp_error( $wp_filesystem->errors ) && $wp_filesystem->errors->has_errors() ) {
@@ -439,6 +473,11 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Updater\Rollback'
 				$this->get_localize_strings()
 			);
 
+			/**
+			 * Rollback Response.
+			 *
+			 * @var array<string, string> $l10
+			 */
 			$this->register_package_scripts( 'rollback', $l10 );
 		}
 
@@ -539,9 +578,13 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Updater\Rollback'
 
 			$data = $this->get_plugin_transient_data( $this->get_plugin_basename() );
 
-			$allow_rollback = $this->string_to_boolean( $this->get_var( $data['allow_rollback'], 'no' ) );
+			$rollback_flag = $data['allow_rollback'] ?? false;
+			$versions      = $data['versions'] ?? array();
 
-			if ( $allow_rollback ) {
+			$allow_rollback = ( is_string( $rollback_flag ) || is_bool( $rollback_flag ) ) && $this->string_to_boolean( $rollback_flag );
+			$has_versions   = is_array( $versions ) && ! $this->is_empty_array( $versions );
+
+			if ( $allow_rollback && $has_versions ) {
 				$links[ $this->menu_slug() ] = $action_links;
 			}
 
@@ -561,14 +604,49 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Updater\Rollback'
 		 * @since 1.0.0
 		 */
 		public function get_plugin_transient_data( string $plugin ): array {
+
+			/**
+			 * Transient response.
+			 *
+			 * @var object{
+			 *     response?: array<string, object{
+			 *         id: string,
+			 *         slug: string,
+			 *         plugin: string,
+			 *         new_version: string,
+			 *         url: string,
+			 *         package: string,
+			 *         requires_php?: string,
+			 *         tested?: string
+			 *     }>,
+			 *     no_update?: array<string, object>,
+			 *     last_checked?: int,
+			 *     checked?: array<string, string>
+			 * }|false $current
+			 */
 			$current = get_site_transient( 'update_plugins' );
 
-			if ( isset( $current->response[ $plugin ] ) ) {
-				return (array) $current->response[ $plugin ];
+			if ( ! is_object( $current ) ) {
+				return array();
 			}
 
-			if ( isset( $current->no_update[ $plugin ] ) ) {
-				return (array) $current->no_update[ $plugin ];
+			// Core stores this transient as a stdClass holding 'response' and 'no_update' arrays keyed by plugin basename.
+			$transient = $this->object_to_array( $current );
+
+			foreach ( array( 'response', 'no_update' ) as $property ) {
+
+				$plugins = $transient[ $property ] ?? array();
+
+				if ( ! is_array( $plugins ) || ! isset( $plugins[ $plugin ] ) || ! is_object( $plugins[ $plugin ] ) ) {
+					continue;
+				}
+
+				/**
+				 * Response.
+				 *
+				 * @var array<string, mixed>
+				 */
+				return $this->object_to_array( $plugins[ $plugin ] );
 			}
 
 			return array();
@@ -674,16 +752,27 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Updater\Rollback'
 				);
 			}
 
+			// plugins_api() returns either an object or an array, always keyed by field name.
+			/**
+			 * Plugin Info.
+			 *
+			 * @var array<string, mixed> $plugin_info
+			 */
 			$this->plugin_info = (array) $plugin_info;
 
 			$this->plugin_data = get_plugin_data( $plugin_file );
 
-			$is_rollback_available = isset( $this->plugin_info['allow_rollback'] );
-			$is_rollback_allowed   = $is_rollback_available && $this->plugin_info['allow_rollback'];
+			$rollback_flag = $this->plugin_info['allow_rollback'] ?? false;
+			$versions      = $this->plugin_info['versions'] ?? array();
+			$plugin_name   = is_string( $this->plugin_info['name'] ?? null ) ? $this->plugin_info['name'] : '';
+
+			$is_rollback_available = ( is_string( $rollback_flag ) || is_bool( $rollback_flag ) ) && $this->string_to_boolean( $rollback_flag );
+
+			$is_versions_available = is_array( $versions ) && ! $this->is_empty_array( $versions );
 
 			if ( ! $is_rollback_available ) {
 				wp_die(
-					sprintf( esc_html( $strings['rollback_not_available'] ), esc_html( $this->plugin_info['name'] ) ),
+					sprintf( esc_html( $strings['rollback_not_available'] ), esc_html( $plugin_name ) ),
 					esc_html( $strings['rollback_page_title'] ),
 					array(
 						'back_link' => true,
@@ -691,9 +780,9 @@ if ( ! class_exists( '\StorePress\AdminUtils\Services\Internal\Updater\Rollback'
 				);
 			}
 
-			if ( ! $is_rollback_allowed ) {
+			if ( ! $is_versions_available ) {
 				wp_die(
-					sprintf( esc_html( $strings['rollback_not_available'] ), esc_html( $this->plugin_info['name'] ) ),
+					sprintf( esc_html( $strings['rollback_not_available'] ), esc_html( $plugin_name ) ),
 					esc_html( $strings['rollback_page_title'] ),
 					array(
 						'back_link' => true,
